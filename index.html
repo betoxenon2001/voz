@@ -32,6 +32,7 @@ button{font:inherit;cursor:pointer;touch-action:manipulation;-webkit-tap-highlig
 button:disabled{opacity:.45;cursor:default}
 .btn{border:1px solid var(--text);background:var(--text);color:var(--bg);border-radius:10px;padding:8px 16px;min-height:42px;font-weight:600}
 .btn.alt{background:var(--bg);color:var(--text)}
+.btn.stop{background:#c0392b;border-color:#c0392b;color:#fff}
 .btn.sm{min-height:36px;padding:4px 12px;font-size:.9rem}
 .btn.rec{background:var(--rec);border-color:var(--rec);color:#fff}
 .chip{border:1px solid var(--line);background:var(--bg);color:var(--text);border-radius:999px;padding:6px 14px;min-height:38px}
@@ -503,8 +504,8 @@ function startMic(){
     };
     src.connect(proc); proc.connect(mute); mute.connect(ctx.destination);
     if(ctx.state==='suspended') ctx.resume();
-    mic.ctx=ctx; mic.ready=true;
-    $('btnMic').textContent='🎤 Micrófono activo'; $('btnMic').disabled=true;
+    mic.ctx=ctx; mic.stream=stream; mic.proc=proc; mic.src=src; mic.ready=true;
+    $('btnMic').textContent='⏹ Apagar micrófono'; $('btnMic').className='btn alt';
     setMicMsg('Micrófono activo ('+Math.round(ctx.sampleRate)+' Hz). Di algo y mira el medidor.');
     renderClasses(); updateButtons();
   }).catch(function(err){
@@ -514,7 +515,19 @@ function startMic(){
     else setMicMsg('No pude abrir el micrófono: '+(err&&err.message||n),true);
   });
 }
-$('btnMic').addEventListener('click',startMic);
+function stopMic(){
+  if(!mic.ready||rec) return;
+  setLive(false);
+  try{ mic.proc.onaudioprocess=null; mic.src.disconnect(); mic.proc.disconnect(); }catch(e){}
+  try{ mic.stream.getTracks().forEach(function(t){ t.stop(); }); }catch(e){}
+  try{ mic.ctx.close(); }catch(e){}
+  mic.ready=false; mic.ctx=null; mic.stream=null; mic.proc=null; mic.src=null;
+  ring.fill(0); $('lv').style.width='0%';
+  $('btnMic').textContent='🎤 Activar micrófono'; $('btnMic').className='btn';
+  setMicMsg('Micrófono apagado. Ya no te escucha.');
+  renderClasses(); updateButtons();
+}
+$('btnMic').addEventListener('click',function(){ if(mic.ready) stopMic(); else startMic(); });
 
 /* medidor de nivel */
 function levelLoop(){
@@ -839,7 +852,8 @@ document.addEventListener('visibilitychange',function(){
 function setLive(on){
   S.live=on;
   if(on) requestWake(); else releaseWake();
-  $('btnLive').textContent=on?'⏸ Dejar de escuchar':'▶ Escuchar';
+  $('btnLive').textContent=on?'⏹ Dejar de escuchar':'▶ Escuchar';
+  $('btnLive').className=on?'btn stop':'btn';
   clearInterval(liveTimer);
   if(on){
     $('liveMsg').textContent='Escuchando… di una de tus palabras y espera un instante.';
