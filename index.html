@@ -1,0 +1,975 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Reconoce tus palabras con una red neuronal</title>
+<style>
+:root{
+  color-scheme: light;
+  --bg:#ffffff; --card:#f5f5f3; --text:#191919; --muted:#666666; --line:#dcdcd8; --grid:#e2e2de;
+  --c0:#f47230; --c1:#257de0; --rec:#d93025;
+  --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark){
+  :root{
+    color-scheme: dark;
+    --bg:#191919; --card:#232323; --text:#efefef; --muted:#9c9c9c; --line:#3a3a3a; --grid:#303030;
+    --c0:#e76624; --c1:#338ced; --rec:#f0584d;
+  }
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+main{max-width:760px;margin:0 auto;padding:16px 14px 48px}
+h1{font-size:1.6rem;line-height:1.2;margin:8px 0 6px}
+h2{font-size:1.12rem;margin:0 0 10px;display:flex;align-items:center;gap:8px}
+h3{font-size:.95rem;margin:16px 0 6px}
+.num{display:inline-grid;place-items:center;width:26px;height:26px;border-radius:50%;background:var(--text);color:var(--bg);font-size:.85rem;font-weight:700;flex:none}
+.lead{color:var(--muted);margin:0 0 8px}
+.card{background:var(--card);border-radius:14px;padding:16px;margin:14px 0}
+.note{color:var(--muted);font-size:.88rem;margin:8px 0}
+button{font:inherit;cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+button:disabled{opacity:.45;cursor:default}
+.btn{border:1px solid var(--text);background:var(--text);color:var(--bg);border-radius:10px;padding:8px 16px;min-height:42px;font-weight:600}
+.btn.alt{background:var(--bg);color:var(--text)}
+.btn.sm{min-height:36px;padding:4px 12px;font-size:.9rem}
+.btn.rec{background:var(--rec);border-color:var(--rec);color:#fff}
+.chip{border:1px solid var(--line);background:var(--bg);color:var(--text);border-radius:999px;padding:6px 14px;min-height:38px}
+.chip[aria-pressed="true"]{background:var(--text);color:var(--bg);border-color:var(--text)}
+.chips{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:6px}
+.chips .lbl{font-size:.85rem;color:var(--muted)}
+canvas{display:block;background:var(--bg);border-radius:8px;border:1px solid var(--line)}
+.wide{width:100%}
+input[type=text]{font:inherit;border:1px solid var(--line);background:var(--bg);color:var(--text);border-radius:10px;padding:6px 12px;min-height:40px;min-width:0}
+input[type=range]{width:100%;height:30px;accent-color:var(--text);margin:0}
+.row{display:grid;grid-template-columns:120px 1fr 56px;align-items:center;gap:8px;min-height:38px}
+.row label{font-size:.9rem}
+.row label small{display:block;color:var(--muted);font-size:.72rem;line-height:1.1}
+.row output{font-family:var(--mono);font-size:.88rem;text-align:right}
+.mic{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.meter{flex:1;min-width:140px;height:14px;background:var(--bg);border:1px solid var(--line);border-radius:7px;position:relative;overflow:hidden}
+.meter .lv{position:absolute;left:0;top:0;bottom:0;width:0;background:var(--c1);transition:width .08s}
+.meter .th{position:absolute;top:0;bottom:0;width:2px;background:var(--text)}
+.status{font-size:.9rem;min-height:1.4em}
+.status.err{color:var(--rec)}
+#recBanner{position:sticky;top:8px;z-index:5;display:none;background:var(--rec);color:#fff;border-radius:12px;padding:10px 14px;font-weight:700;margin:8px 0}
+#recBanner .pb{height:6px;background:rgba(255,255,255,.35);border-radius:3px;margin-top:6px;overflow:hidden}
+#recBanner .pb i{display:block;height:100%;width:0;background:#fff}
+.cls{background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin:10px 0}
+.clshead{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.clshead .nm{font-weight:700;font-size:1.02rem}
+.clshead .cnt{color:var(--muted);font-size:.85rem;flex:1;min-width:90px}
+.thumbs{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.th{border:0;background:none;padding:0;border-radius:8px}
+.th canvas{width:78px;height:48px}
+.th:hover canvas{outline:2px solid var(--text)}
+.add{display:flex;gap:8px;margin-top:10px}
+.add input{flex:1}
+.stats{display:flex;flex-wrap:wrap;gap:4px 18px;font-size:.9rem;margin:8px 0}
+.stats b{font-family:var(--mono)}
+.btns{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}
+.big{font-size:3rem;line-height:1.1;font-weight:700;min-height:1.2em;overflow-wrap:anywhere}
+.conf{color:var(--muted);font-size:.92rem;min-height:1.4em}
+.bar{display:grid;grid-template-columns:100px 1fr 52px;align-items:center;gap:8px;min-height:26px}
+.bar .d{font-size:.88rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.track{display:block;height:12px;background:var(--bg);border:1px solid var(--line);border-radius:6px;overflow:hidden}
+.fill{display:block;height:100%;width:0;background:var(--muted);border-radius:6px}
+.bar.top .fill{background:var(--text)}
+.bar .pv{font-family:var(--mono);font-size:.8rem;text-align:right}
+.calc{background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin-top:12px}
+.step+.step{margin-top:12px}
+.k{font-weight:700;font-size:.9rem}
+.eq{font-family:var(--mono);font-size:.8rem;line-height:1.55;margin-top:2px;overflow-wrap:anywhere}
+.tablewrap{overflow:auto;border:1px solid var(--line);border-radius:8px;background:var(--bg);margin-top:6px}
+table{border-collapse:collapse;width:100%;font-family:var(--mono);font-size:.76rem}
+th,td{padding:3px 8px;text-align:right;white-space:nowrap}
+th{border-bottom:1px solid var(--line);font-weight:600}
+td:first-child,th:first-child{text-align:left}
+tr.top td{font-weight:700}
+.legend{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:.82rem;margin:8px 0 2px}
+.sw{display:inline-block;width:12px;height:12px;margin-right:5px;vertical-align:-1px;border-radius:2px}
+details{margin-top:10px;font-size:.88rem}
+summary{cursor:pointer;font-weight:600;min-height:30px}
+details p{margin:6px 0;color:var(--muted)}
+ol{padding-left:20px;margin:6px 0}
+li{margin:4px 0}
+sub,sup{font-size:.7em}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:14px;align-items:start}
+@media (pointer:coarse){ .btn.sm{min-height:44px} .chip{min-height:44px} .th canvas{width:84px;height:52px} .btn{min-height:46px} }
+@media (max-width:560px){ .two{grid-template-columns:1fr} .row{grid-template-columns:96px 1fr 50px} }
+</style>
+</head>
+<body>
+<main>
+  <h1>Reconoce tus palabras</h1>
+  <p class="lead">Graba tu voz diciendo unas cuantas palabras, entrena una red neuronal con esas grabaciones y luego dile que te escuche. Todo ocurre en tu navegador: el audio no sale de tu equipo. Funciona en computadora y en celular con Chrome.</p>
+
+  <section class="card">
+    <h2>Micrófono</h2>
+    <div class="mic">
+      <button class="btn" id="btnMic">🎤 Activar micrófono</button>
+      <div class="meter" title="Nivel del micrófono" aria-label="Nivel del micrófono"><div class="lv" id="lv"></div><div class="th" id="thMark"></div></div>
+    </div>
+    <div class="row" style="margin-top:8px">
+      <label for="sens">Umbral de voz<small>raya negra del medidor</small></label>
+      <input id="sens" type="range" min="0.005" max="0.15" step="0.005" value="0.02">
+      <output id="sensv"></output>
+    </div>
+    <div class="status" id="micMsg">Abre este archivo en Chrome o Edge. El navegador te pedirá permiso para usar el micrófono.</div>
+    <p class="note" style="margin-top:2px">Habla y mira el medidor: tu voz debe pasar la raya negra y el silencio quedarse por debajo. Si no, mueve el umbral.</p>
+  </section>
+
+  <section class="card">
+    <h2><span class="num">1</span> Graba tus palabras</h2>
+    <p class="note" style="margin-top:0">Pulsa «Grabar» y di la palabra enseguida: se graban 1.5 segundos. Haz unas 15 grabaciones de cada palabra, cambiando un poco el tono y la distancia al micrófono. Con la «Fondo» graba el silencio de tu cuarto, sin hablar, unas 10 veces.</p>
+    <div id="recBanner" role="status"><span id="recTxt">● Habla ahora…</span><div class="pb"><i id="recPb"></i></div></div>
+    <div id="classes"></div>
+    <div class="add">
+      <input type="text" id="newWord" maxlength="14" placeholder="Nueva palabra, por ejemplo: arriba" aria-label="Nueva palabra">
+      <button class="btn alt" id="btnAdd">Agregar</button>
+    </div>
+    <div class="status" id="clsMsg"></div>
+    <p class="note">Toca una miniatura para escucharla y ver su cálculo abajo. Cada miniatura es el espectrograma: tiempo hacia la derecha, tono hacia arriba, más oscuro = más fuerte. Tus grabaciones y la red se guardan en este navegador, así que no las pierdes al cerrar la pestaña.</p>
+  </section>
+
+  <section class="card">
+    <h2><span class="num">2</span> Entrenar la red</h2>
+    <div class="status" id="readyMsg"></div>
+    <div class="chips" role="group" aria-label="Neuronas ocultas">
+      <span class="lbl">Neuronas ocultas:</span>
+      <button class="chip" data-h="16" aria-pressed="true">16</button>
+      <button class="chip" data-h="32" aria-pressed="false">32</button>
+    </div>
+    <div class="row">
+      <label for="lr">η<small>tasa de aprendizaje</small></label>
+      <input id="lr" type="range" min="0.01" max="0.3" step="0.01" value="0.05">
+      <output id="lrv"></output>
+    </div>
+    <div class="btns">
+      <button class="btn" id="btnStep">Paso</button>
+      <button class="btn" id="btnRun">▶ Entrenar</button>
+      <button class="btn alt" id="btnReset">Reiniciar red</button>
+    </div>
+    <div class="stats" aria-live="polite">
+      <span>Pasos: <b id="stSteps">0</b></span>
+      <span>Pérdida: <b id="stLoss">–</b></span>
+      <span><span id="accName">Acierto</span>: <b id="stAcc">–</b></span>
+    </div>
+    <div class="two">
+      <div><h3 style="margin-top:0">Pérdida</h3><canvas class="wide" id="loss" height="150" role="img" aria-label="Pérdida contra pasos"></canvas></div>
+      <div><h3 style="margin-top:0" id="accTitle">Acierto</h3><canvas class="wide" id="acc" height="150" role="img" aria-label="Acierto contra pasos"></canvas></div>
+    </div>
+    <p class="note">Una parte de tus grabaciones (20 %) se aparta para probar la red con audios que no vio al aprender. Cada paso usa 32 ejemplos, con pequeñas variaciones de tiempo y ruido para que no memorice.</p>
+  </section>
+
+  <section class="card">
+    <h2><span class="num">3</span> Pruébala en vivo</h2>
+    <div class="btns"><button class="btn" id="btnLive" disabled>▶ Escuchar</button></div>
+    <div class="status" id="liveMsg">Activa el micrófono y entrena la red para escuchar.</div>
+    <div class="big" id="liveWord">…</div>
+    <div class="conf" id="liveConf"></div>
+    <h3>Lo que oye ahora (último segundo)</h3>
+    <canvas class="wide" id="liveSpec" height="110" role="img" aria-label="Espectrograma del último segundo de audio"></canvas>
+    <h3>Probabilidad de cada palabra</h3>
+    <div id="bars"></div>
+  </section>
+
+  <section class="card">
+    <h2><span class="num">4</span> El cálculo</h2>
+    <p class="note" style="margin-top:0">Se muestra el último audio analizado: el que reconoció en vivo o la miniatura que tocaste.</p>
+    <canvas class="wide" id="focusSpec" height="130" role="img" aria-label="Espectrograma del audio analizado"></canvas>
+    <div class="calc" id="calc"></div>
+    <h3>Lo que busca cada neurona oculta</h3>
+    <p class="note" style="margin-top:0">Cada cuadro muestra los 936 pesos de una neurona como un espectrograma: en qué momentos y tonos le gusta (azul) o le molesta (naranja) que haya sonido.</p>
+    <canvas class="wide" id="tiles" role="img" aria-label="Pesos de cada neurona oculta como espectrogramas"></canvas>
+    <details>
+      <summary>¿Cómo se convierte el audio en números?</summary>
+      <p>El micrófono entrega 16 000 muestras por segundo. Se parten en 39 ventanas de 32 milisegundos y de cada una se mide cuánta energía hay en 24 bandas de tono (escala mel, parecida a cómo oye el oído). Eso da 39 × 24 = 936 números: el espectrograma.</p>
+      <p>A cada espectrograma se le resta su nivel promedio, así que no importa mucho qué tan fuerte hablaste. La red recibe esos 936 números como entradas.</p>
+    </details>
+  </section>
+
+  <section class="card">
+    <h2>Cosas para probar</h2>
+    <ol>
+      <li>Empieza con solo «sí» y «no» y la «Fondo». Con 15 grabaciones de cada una, la red debería acertar casi siempre.</li>
+      <li>Agrega una palabra parecida («sin» o «nos») y mira si la confunde.</li>
+      <li>Graba solo 3 veces cada palabra y compara el acierto con 15 grabaciones: así se ve por qué hacen falta datos.</li>
+      <li>Pídele a otra persona que diga las palabras. Casi seguro falla: aprendió tu voz.</li>
+    </ol>
+    <div class="btns"><button class="btn alt sm" id="btnWipe">Borrar todo lo guardado</button></div>
+  </section>
+</main>
+
+<script>
+(function(){
+'use strict';
+/*CORE-START*/
+var SR=16000, NFFT=512, HOP=400, NF=39, NM=24, NIN=NF*NM, CLIP=16000, RAWLEN=24000;
+function clamp(v,a,b){ return Math.min(Math.max(v,a),b); }
+function rng(seed){
+  return function(){
+    seed|=0; seed=seed+0x6D2B79F5|0;
+    var t=Math.imul(seed^seed>>>15,1|seed);
+    t=t+Math.imul(t^t>>>7,61|t)^t;
+    return ((t^t>>>14)>>>0)/4294967296;
+  };
+}
+function gauss(r){
+  var u=0,v=0;
+  while(u===0) u=r();
+  while(v===0) v=r();
+  return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v);
+}
+/* ---------- audio -> espectrograma log-mel ---------- */
+var HANN=new Float64Array(NFFT), COSW=new Float64Array(NFFT/2), SINW=new Float64Array(NFFT/2), BREV=new Uint16Array(NFFT), MEL=[];
+(function(){
+  var i, j, b, bits=Math.log2(NFFT);
+  for(i=0;i<NFFT;i++) HANN[i]=0.5-0.5*Math.cos(2*Math.PI*i/(NFFT-1));
+  for(i=0;i<NFFT/2;i++){ COSW[i]=Math.cos(2*Math.PI*i/NFFT); SINW[i]=-Math.sin(2*Math.PI*i/NFFT); }
+  for(i=0;i<NFFT;i++){ b=0; for(j=0;j<bits;j++) if(i&(1<<j)) b|=1<<(bits-1-j); BREV[i]=b; }
+  function mel(f){ return 2595*Math.log10(1+f/700); }
+  function imel(m){ return 700*(Math.pow(10,m/2595)-1); }
+  var lo=mel(80), hi=mel(7600), pts=[], k, nb=NFFT/2+1;
+  for(i=0;i<NM+2;i++) pts.push(imel(lo+(hi-lo)*i/(NM+1)));
+  for(i=0;i<NM;i++){
+    var f0=pts[i], f1=pts[i+1], f2=pts[i+2], w=[], first=-1;
+    for(k=0;k<nb;k++){
+      var f=k*SR/NFFT, v=0;
+      if(f>f0 && f<=f1) v=(f-f0)/(f1-f0); else if(f>f1 && f<f2) v=(f2-f)/(f2-f1);
+      if(v>0){ if(first<0) first=k; w.push(v); }
+    }
+    MEL.push({k0:first,w:w});
+  }
+})();
+var _re=new Float64Array(NFFT), _im=new Float64Array(NFFT), _pw=new Float64Array(NFFT/2+1);
+function fftInPlace(re,im){
+  var n=NFFT, i, j, k, size, half, step, tr, ti, a, b;
+  for(i=0;i<n;i++){ j=BREV[i]; if(j>i){ tr=re[i]; re[i]=re[j]; re[j]=tr; ti=im[i]; im[i]=im[j]; im[j]=ti; } }
+  for(size=2;size<=n;size<<=1){
+    half=size>>1; step=n/size;
+    for(i=0;i<n;i+=size){
+      for(j=0,k=0;j<half;j++,k+=step){
+        a=i+j; b=a+half;
+        tr=re[b]*COSW[k]-im[b]*SINW[k]; ti=re[b]*SINW[k]+im[b]*COSW[k];
+        re[b]=re[a]-tr; im[b]=im[a]-ti; re[a]+=tr; im[a]+=ti;
+      }
+    }
+  }
+}
+/* 16000 muestras -> NIN números (39 ventanas × 24 bandas), sin el nivel promedio */
+function features(x,off){
+  off=off||0;
+  var out=new Float32Array(NIN), f, i, m, s, e, mean=0, st, prev;
+  for(f=0;f<NF;f++){
+    st=off+f*HOP;
+    for(i=0;i<NFFT;i++){
+      prev=(st+i>off)?x[st+i-1]:0;
+      _re[i]=(x[st+i]-0.97*prev)*HANN[i]; _im[i]=0;
+    }
+    fftInPlace(_re,_im);
+    for(i=0;i<=NFFT/2;i++) _pw[i]=_re[i]*_re[i]+_im[i]*_im[i];
+    for(m=0;m<NM;m++){
+      s=0; var F=MEL[m];
+      for(i=0;i<F.w.length;i++) s+=F.w[i]*_pw[F.k0+i];
+      e=Math.log(s+1e-8);
+      out[f*NM+m]=e; mean+=e;
+    }
+  }
+  mean/=NIN;
+  for(i=0;i<NIN;i++) out[i]=(out[i]-mean)/3;
+  return out;
+}
+/* energía por tramos de 10 ms (RMS de ventanas de 20 ms) */
+function energy(x,n){
+  var hop=160, win=320, cnt=Math.max(0,Math.floor((n-win)/hop)+1), e=new Float32Array(cnt), i, j, s;
+  for(i=0;i<cnt;i++){ s=0; for(j=0;j<win;j++){ var v=x[i*hop+j]; s+=v*v; } e[i]=Math.sqrt(s/win); }
+  return e;
+}
+/* centro de la palabra: centroide de la energía en las ventanas fuertes (a partir de start); devuelve índice de muestra o -1 */
+function centerOf(x,n,gate,start){
+  var e=energy(x,n), mx=0, i, s0=Math.floor((start||0)/160);
+  for(i=s0;i<e.length;i++) if(e[i]>mx) mx=e[i];
+  if(mx<gate) return -1;
+  var thr=0.3*mx, sw=0, st=0;
+  for(i=s0;i<e.length;i++) if(e[i]>=thr){ sw+=e[i]; st+=e[i]*(i*160+160); }
+  return st/sw;
+}
+function cropAt(raw,center,shift){
+  var out=new Float32Array(CLIP), st=Math.round(center+shift-CLIP/2), i, k;
+  for(i=0;i<CLIP;i++){ k=st+i; out[i]=(k>=0&&k<raw.length)?raw[k]:0; }
+  return out;
+}
+/* conjunto de entrenamiento con variantes: desplazamientos y ruido */
+function buildSet(clips,variants,seed){
+  var r=rng(seed), n=clips.length*variants, X=new Float32Array(n*NIN), y=new Uint8Array(n), q=0, c, v, w, i, sh, na;
+  for(c=0;c<clips.length;c++){
+    for(v=0;v<variants;v++){
+      sh=v===0?0:(r()*2-1)*2400;
+      w=cropAt(clips[c].raw,clips[c].center,sh);
+      if(v>0){ na=r()*0.006; for(i=0;i<CLIP;i++) w[i]+=na*gauss(r); }
+      X.set(features(w,0),q*NIN); y[q]=clips[c].cls; q++;
+    }
+  }
+  return {X:X,y:y,n:n};
+}
+/* ---------- red: NIN -> H (tanh) -> K (softmax) ---------- */
+function initNet(H,K,seed){
+  var r=rng(seed*7919+H*104729+K), net={H:H,K:K,W1:new Float64Array(H*NIN),b1:new Float64Array(H),W2:new Float64Array(K*H),b2:new Float64Array(K)}, i;
+  for(i=0;i<H*NIN;i++) net.W1[i]=0.05*gauss(r);
+  for(i=0;i<K*H;i++) net.W2[i]=0.3*gauss(r);
+  return net;
+}
+function fwd(net,x,off,h,z,p){
+  var H=net.H, K=net.K, W1=net.W1, W2=net.W2, j, i, k, s, m=-1e30, sum=0, o;
+  for(j=0;j<H;j++){
+    s=net.b1[j]; o=j*NIN;
+    for(i=0;i<NIN;i++) s+=W1[o+i]*x[off+i];
+    h[j]=Math.tanh(s);
+  }
+  for(k=0;k<K;k++){
+    s=net.b2[k];
+    for(j=0;j<H;j++) s+=W2[k*H+j]*h[j];
+    z[k]=s; if(s>m) m=s;
+  }
+  for(k=0;k<K;k++){ p[k]=Math.exp(z[k]-m); sum+=p[k]; }
+  for(k=0;k<K;k++) p[k]/=sum;
+}
+function forward(net,x){
+  var h=new Float64Array(net.H), z=new Float64Array(net.K), p=new Float64Array(net.K);
+  fwd(net,x,0,h,z,p);
+  return {h:h,z:z,p:p};
+}
+function evalSet(net,D,idx){
+  var h=new Float64Array(net.H), z=new Float64Array(net.K), p=new Float64Array(net.K), L=0, ok=0, i, k, best, t;
+  if(!idx.length) return {loss:0,acc:0};
+  for(i=0;i<idx.length;i++){
+    t=D.y[idx[i]];
+    fwd(net,D.X,idx[i]*NIN,h,z,p);
+    L+=-Math.log(Math.max(p[t],1e-12));
+    best=0; for(k=1;k<net.K;k++) if(p[k]>p[best]) best=k;
+    if(best===t) ok++;
+  }
+  return {loss:L/idx.length, acc:ok/idx.length};
+}
+function batchGrad(net,D,idx){
+  var H=net.H, K=net.K, n=idx.length;
+  var g={gW1:new Float64Array(H*NIN),gb1:new Float64Array(H),gW2:new Float64Array(K*H),gb2:new Float64Array(K),loss:0};
+  var h=new Float64Array(H), z=new Float64Array(K), p=new Float64Array(K), e=new Float64Array(K), d=new Float64Array(H);
+  var s, a, j, k, i, t, off, dj, o;
+  for(s=0;s<n;s++){
+    a=idx[s]; off=a*NIN; t=D.y[a];
+    fwd(net,D.X,off,h,z,p);
+    g.loss+=-Math.log(Math.max(p[t],1e-12));
+    for(k=0;k<K;k++) e[k]=p[k]-(k===t?1:0);
+    for(j=0;j<H;j++) d[j]=0;
+    for(k=0;k<K;k++){
+      g.gb2[k]+=e[k];
+      for(j=0;j<H;j++){ g.gW2[k*H+j]+=e[k]*h[j]; d[j]+=e[k]*net.W2[k*H+j]; }
+    }
+    for(j=0;j<H;j++){
+      dj=d[j]*(1-h[j]*h[j]); g.gb1[j]+=dj; o=j*NIN;
+      for(i=0;i<NIN;i++) g.gW1[o+i]+=dj*D.X[off+i];
+    }
+  }
+  for(i=0;i<g.gW1.length;i++) g.gW1[i]/=n;
+  for(i=0;i<g.gb1.length;i++) g.gb1[i]/=n;
+  for(i=0;i<g.gW2.length;i++) g.gW2[i]/=n;
+  for(i=0;i<g.gb2.length;i++) g.gb2[i]/=n;
+  g.loss/=n;
+  return g;
+}
+function applyGrad(net,g,lr){
+  var i;
+  for(i=0;i<net.W1.length;i++) net.W1[i]-=lr*g.gW1[i];
+  for(i=0;i<net.b1.length;i++) net.b1[i]-=lr*g.gb1[i];
+  for(i=0;i<net.W2.length;i++) net.W2[i]-=lr*g.gW2[i];
+  for(i=0;i<net.b2.length;i++) net.b2[i]-=lr*g.gb2[i];
+}
+function makeBatcher(trainIdx,seed,size){
+  var r=rng(seed), perm=trainIdx.slice(), pos=perm.length;
+  function shuffle(){ for(var i=perm.length-1;i>0;i--){ var j=Math.floor(r()*(i+1)), t=perm[i]; perm[i]=perm[j]; perm[j]=t; } }
+  return { size:size, next:function(){ if(pos+size>perm.length){ shuffle(); pos=0; } var b=perm.slice(pos,pos+size); pos+=size; return b; },
+           perEpoch:Math.max(1,Math.floor(trainIdx.length/size)) };
+}
+/*CORE-END*/
+
+
+var $ = function(id){ return document.getElementById(id); };
+function fmt(n,d){
+  if(d===undefined) d=2;
+  if(!isFinite(n)) return n>0?'∞':'−∞';
+  var s = Math.abs(n) < 0.5*Math.pow(10,-d) ? (0).toFixed(d) : n.toFixed(d);
+  return s.replace('-','−');
+}
+function sci(v){
+  if(v===0) return '0';
+  if(v>=1000 || v<0.01){
+    var s=v.toExponential(1).split('e');
+    return s[0]+'e'+s[1].replace('+','').replace('-','−');
+  }
+  return fmt(v,2);
+}
+function pct(p){ return (p*100).toFixed(p>=0.9995?0:1)+'%'; }
+function esc(t){ return String(t).replace(/[&<>"']/g,function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
+
+/* ---------- estado ---------- */
+var MAXCLS=8, VARIANTS=8, BATCH=32, MAX_AUTO=600, PER_FRAME=3;
+var CLS=[{name:'Fondo',noise:true,clips:[]},{name:'sí',clips:[]},{name:'no',clips:[]}];
+var S={H:16,lr:0.05,gate:0.02,net:null,D:null,V:null,trainIdx:[],valIdx:[],evalIdx:[],names:[],sig:'',batcher:null,
+  steps:0,hist:[],hmax:0,hov:null,stale:true,nPrep:0,focus:null,live:false,result:null,lastTrig:0,lastShow:0};
+var running=false, remaining=0;
+
+/* ---------- utilidades de dibujo ---------- */
+function hex2rgb(h){ h=h.replace('#',''); return [parseInt(h.slice(0,2),16),parseInt(h.slice(2,4),16),parseInt(h.slice(4,6),16)]; }
+function colors(){
+  var cs=getComputedStyle(document.documentElement);
+  var g=function(n){ return cs.getPropertyValue(n).trim(); };
+  var C={bg:g('--bg'),card:g('--card'),text:g('--text'),muted:g('--muted'),grid:g('--grid'),c0:g('--c0'),c1:g('--c1')};
+  C.r0=hex2rgb(C.c0); C.r1=hex2rgb(C.c1); C.rbg=hex2rgb(C.bg);
+  return C;
+}
+function fit(c){
+  var dpr=Math.min(window.devicePixelRatio||1,3);
+  var w=c.clientWidth, h=c.clientHeight;
+  var pw=Math.max(1,Math.round(w*dpr)), ph=Math.max(1,Math.round(h*dpr));
+  if(c.width!==pw) c.width=pw;
+  if(c.height!==ph) c.height=ph;
+  var ctx=c.getContext('2d');
+  ctx.setTransform(dpr,0,0,dpr,0,0);
+  return {ctx:ctx,w:w,h:h};
+}
+var FONT='12px system-ui,-apple-system,"Segoe UI",Roboto,sans-serif';
+/* espectrograma: tiempo en x, tono en y (graves abajo), más oscuro = más fuerte */
+function drawSpec(c,feat){
+  var f=fit(c), ctx=f.ctx, w=f.w, h=f.h, C=colors(), t, m, v, a, cw=w/NF, ch=h/NM;
+  ctx.fillStyle=C.bg; ctx.fillRect(0,0,w,h);
+  if(!feat) return;
+  for(t=0;t<NF;t++) for(m=0;m<NM;m++){
+    v=feat[t*NM+m];
+    a=clamp((v+0.5)/1.6,0,1);
+    ctx.fillStyle='rgba('+C.r1[0]+','+C.r1[1]+','+C.r1[2]+','+a.toFixed(3)+')';
+    ctx.fillRect(t*cw,h-(m+1)*ch,cw+0.5,ch+0.5);
+  }
+}
+
+/* ---------- micrófono ---------- */
+var mic={ctx:null,ready:false,resample:null};
+var RING=48000, ring=new Float32Array(RING), rpos=0, rec=null, playCtx=null;
+function makeResampler(rin){
+  var ratio=rin/SR, acc=0, w=0;
+  return function(x,out){
+    var i, v, remain, need;
+    for(i=0;i<x.length;i++){
+      v=x[i]; remain=1;
+      while(remain>1e-9){
+        need=ratio-w;
+        if(remain>=need){ acc+=v*need; out.push(acc/ratio); acc=0; w=0; remain-=need; }
+        else { acc+=v*remain; w+=remain; remain=0; }
+      }
+    }
+  };
+}
+function pushSamples(arr){
+  for(var i=0;i<arr.length;i++){
+    ring[rpos]=arr[i]; rpos=(rpos+1)%RING;
+    if(rec && rec.pos<rec.n) rec.buf[rec.pos++]=arr[i];
+  }
+}
+function lastN(n){
+  var out=new Float32Array(n), st=(rpos-n+RING*2)%RING, i;
+  for(i=0;i<n;i++) out[i]=ring[(st+i)%RING];
+  return out;
+}
+function setMicMsg(t,err){ var el=$('micMsg'); el.textContent=t; el.className='status'+(err?' err':''); }
+function startMic(){
+  if(mic.ready) return;
+  if(!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia){
+    setMicMsg(window.isSecureContext===false
+      ? 'Chrome no permite el micrófono en esta forma de abrir el archivo. Ábrelo desde una dirección https:// o desde un archivo local (file://) en Chrome.'
+      : 'Este navegador no permite usar el micrófono aquí. Usa Chrome o Edge.',true);
+    return;
+  }
+  navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}}).then(function(stream){
+    var AC=window.AudioContext||window.webkitAudioContext, ctx, src;
+    try{ ctx=new AC({sampleRate:SR}); src=ctx.createMediaStreamSource(stream); }
+    catch(e){ ctx=new AC(); src=ctx.createMediaStreamSource(stream); }
+    mic.resample=ctx.sampleRate===SR?null:makeResampler(ctx.sampleRate);
+    var proc=ctx.createScriptProcessor(4096,1,1), mute=ctx.createGain();
+    mute.gain.value=0;
+    proc.onaudioprocess=function(e){
+      var inp=e.inputBuffer.getChannelData(0);
+      if(mic.resample){ var tmp=[]; mic.resample(inp,tmp); pushSamples(tmp); } else pushSamples(inp);
+    };
+    src.connect(proc); proc.connect(mute); mute.connect(ctx.destination);
+    if(ctx.state==='suspended') ctx.resume();
+    mic.ctx=ctx; mic.ready=true;
+    $('btnMic').textContent='🎤 Micrófono activo'; $('btnMic').disabled=true;
+    setMicMsg('Micrófono activo ('+Math.round(ctx.sampleRate)+' Hz). Di algo y mira el medidor.');
+    renderClasses(); updateButtons();
+  }).catch(function(err){
+    var n=err&&err.name;
+    if(n==='NotAllowedError'||n==='SecurityError') setMicMsg('No hay permiso para el micrófono. Permítelo en la barra de direcciones del navegador y vuelve a pulsar el botón.',true);
+    else if(n==='NotFoundError') setMicMsg('No encontré ningún micrófono conectado.',true);
+    else setMicMsg('No pude abrir el micrófono: '+(err&&err.message||n),true);
+  });
+}
+$('btnMic').addEventListener('click',startMic);
+
+/* medidor de nivel */
+function levelLoop(){
+  if(mic.ready){
+    var x=lastN(1600), s=0, i;
+    for(i=0;i<x.length;i++) s+=x[i]*x[i];
+    var rms=Math.sqrt(s/x.length);
+    $('lv').style.width=clamp(Math.sqrt(rms/0.2),0,1)*100+'%';
+  }
+  setTimeout(levelLoop,80);
+}
+function syncGate(){
+  $('sensv').textContent=fmt(S.gate,3);
+  $('thMark').style.left=(clamp(Math.sqrt(S.gate/0.2),0,1)*100)+'%';
+}
+$('sens').addEventListener('input',function(e){ S.gate=parseFloat(e.target.value); syncGate(); scheduleSave(); });
+
+/* ---------- grabar ---------- */
+function recordClip(ci){
+  if(!mic.ready){ $('clsMsg').textContent='Primero activa el micrófono.'; $('clsMsg').className='status err'; return; }
+  if(rec) return;
+  rec={n:RAWLEN,buf:new Float32Array(RAWLEN),pos:0,cls:ci};
+  $('recBanner').style.display='block';
+  $('recTxt').textContent=CLS[ci].noise?'● Grabando el fondo… no hables':'● Di «'+CLS[ci].name+'» ahora…';
+  updateButtons();
+  (function tick(){
+    if(!rec) return;
+    $('recPb').style.width=(rec.pos/rec.n*100)+'%';
+    if(rec.pos>=rec.n){ finishRecording(); return; }
+    requestAnimationFrame(tick);
+  })();
+}
+function finishRecording(){
+  var r=rec; rec=null;
+  $('recBanner').style.display='none'; $('recPb').style.width='0';
+  var cls=CLS[r.cls], center, msg=$('clsMsg');
+  if(cls.noise) center=RAWLEN/2;
+  else {
+    center=centerOf(r.buf,RAWLEN,S.gate,4000);
+    if(center<0){
+      msg.textContent='No te escuché. Habla más fuerte o más cerca, o baja el umbral de voz.'; msg.className='status err';
+      updateButtons(); return;
+    }
+  }
+  var clip={raw:r.buf,center:center,feat:features(cropAt(r.buf,center,0),0)};
+  cls.clips.push(clip);
+  S.stale=true; S.focus=clip.feat;
+  msg.textContent=''; msg.className='status';
+  renderClasses(); updateButtons(); renderFocus(); scheduleSave();
+}
+function playClip(clip){
+  try{
+    var AC=window.AudioContext||window.webkitAudioContext;
+    if(!playCtx) playCtx=new AC();
+    var w=cropAt(clip.raw,clip.center,0), buf=playCtx.createBuffer(1,CLIP,SR);
+    buf.copyToChannel(w,0);
+    var src=playCtx.createBufferSource(); src.buffer=buf; src.connect(playCtx.destination); src.start();
+  }catch(e){}
+}
+
+/* ---------- lista de palabras ---------- */
+function renderClasses(){
+  var host=$('classes'); host.innerHTML='';
+  CLS.forEach(function(cl,ci){
+    var d=document.createElement('div'); d.className='cls';
+    var head=document.createElement('div'); head.className='clshead';
+    head.innerHTML='<span class="nm">'+esc(cl.name)+'</span><span class="cnt">'+cl.clips.length+' grabaciones</span>';
+    var bRec=document.createElement('button'); bRec.className='btn rec sm'; bRec.textContent='● Grabar'; bRec.disabled=!mic.ready||!!rec;
+    bRec.addEventListener('click',function(){ recordClip(ci); });
+    var bUndo=document.createElement('button'); bUndo.className='btn alt sm'; bUndo.textContent='Borrar última'; bUndo.disabled=!cl.clips.length;
+    bUndo.addEventListener('click',function(){ cl.clips.pop(); S.stale=true; renderClasses(); updateButtons(); scheduleSave(); });
+    head.appendChild(bRec); head.appendChild(bUndo);
+    if(!cl.noise){
+      var bDel=document.createElement('button'); bDel.className='btn alt sm'; bDel.textContent='✕'; bDel.setAttribute('aria-label','Quitar la palabra '+cl.name);
+      bDel.addEventListener('click',function(){ CLS.splice(ci,1); S.stale=true; renderClasses(); updateButtons(); scheduleSave(); });
+      head.appendChild(bDel);
+    }
+    d.appendChild(head);
+    var th=document.createElement('div'); th.className='thumbs';
+    cl.clips.forEach(function(clip){
+      var b=document.createElement('button'); b.className='th'; b.setAttribute('aria-label','Escuchar grabación');
+      var c=document.createElement('canvas'); b.appendChild(c); th.appendChild(b);
+      b.addEventListener('click',function(){ playClip(clip); S.focus=clip.feat; renderFocus(); });
+    });
+    d.appendChild(th); host.appendChild(d);
+  });
+  // los lienzos se dibujan cuando ya están en el documento
+  var cs=host.querySelectorAll('.th canvas'), i=0;
+  CLS.forEach(function(cl){ cl.clips.forEach(function(clip){ drawSpec(cs[i++],clip.feat); }); });
+}
+$('btnAdd').addEventListener('click',addWord);
+$('newWord').addEventListener('keydown',function(e){ if(e.key==='Enter') addWord(); });
+function addWord(){
+  var t=$('newWord').value.trim(), msg=$('clsMsg');
+  if(!t) return;
+  if(CLS.length>=MAXCLS){ msg.textContent='Máximo '+MAXCLS+' entradas.'; msg.className='status err'; return; }
+  if(CLS.some(function(c){ return c.name.toLowerCase()===t.toLowerCase(); })){ msg.textContent='Esa palabra ya está en la lista.'; msg.className='status err'; return; }
+  CLS.push({name:t,clips:[]}); $('newWord').value=''; msg.textContent=''; msg.className='status';
+  S.stale=true; renderClasses(); updateButtons(); scheduleSave();
+}
+
+/* ---------- preparar y entrenar ---------- */
+function activeClasses(){ var a=[]; CLS.forEach(function(c,i){ if(c.clips.length>=3) a.push(i); }); return a; }
+function readiness(){
+  var act=activeClasses(), words=act.filter(function(i){ return !CLS[i].noise; });
+  if(words.length>=2) return {ok:true,msg:''};
+  var miss=[];
+  CLS.forEach(function(c){ if(!c.noise && c.clips.length<3) miss.push(c.name+' ('+c.clips.length+'/3)'); });
+  return {ok:false,msg:'Faltan grabaciones: cada palabra necesita al menos 3 y hacen falta 2 palabras. '+miss.join(', ')};
+}
+function recordHist(){
+  var tr=evalSet(S.net,S.D,S.evalIdx), va=S.V?evalSet(S.net,S.V,S.valIdx):null;
+  S.hist.push({s:S.steps,loss:tr.loss,acc:(va||tr).acc});
+  if(tr.loss>S.hmax) S.hmax=tr.loss;
+}
+function newNet(){
+  S.net=initNet(S.H,S.names.length,1);
+  S.steps=0; S.hist=[]; S.hmax=0; S.hov=null;
+  recordHist();
+}
+function prepare(){
+  var act=activeClasses(), trainClips=[], valClips=[], names=act.map(function(i){ return CLS[i].name; });
+  act.forEach(function(ci,ai){
+    var cl=CLS[ci].clips, n=cl.length, nv=n>=6?Math.max(1,Math.round(n*0.2)):0, j;
+    for(j=0;j<n;j++){
+      var o={raw:cl[j].raw,center:cl[j].center,cls:ai};
+      if(j>=n-nv) valClips.push(o); else trainClips.push(o);
+    }
+  });
+  S.nPrep++;
+  S.D=buildSet(trainClips,VARIANTS,7+S.nPrep);
+  S.V=valClips.length?buildSet(valClips,1,3):null;
+  S.trainIdx=[]; var i;
+  for(i=0;i<S.D.n;i++) S.trainIdx.push(i);
+  S.valIdx=[]; if(S.V) for(i=0;i<S.V.n;i++) S.valIdx.push(i);
+  S.evalIdx=S.trainIdx.filter(function(_,k){ return k%Math.max(1,Math.floor(S.D.n/200))===0; });
+  var sig=names.join('|')+'#'+S.H;
+  var fresh=!S.net||sig!==S.sig;
+  S.names=names; S.sig=sig;
+  if(fresh) newNet(); else recordHist();
+  S.batcher=makeBatcher(S.trainIdx,5+S.nPrep,BATCH);
+  S.stale=false;
+}
+function trainSteps(k){
+  for(var i=0;i<k;i++){ applyGrad(S.net,batchGrad(S.net,S.D,S.batcher.next()),S.lr); S.steps++; }
+}
+function updateButtons(){
+  var rd=readiness();
+  $('btnStep').disabled=!rd.ok||!!rec; $('btnRun').disabled=!rd.ok||!!rec;
+  $('btnReset').disabled=!S.net;
+  $('btnLive').disabled=!(mic.ready&&S.net);
+  var m=$('readyMsg');
+  if(!rd.ok){ m.textContent=rd.msg; m.className='status err'; }
+  else if(S.stale && S.net){ m.textContent='Hay grabaciones nuevas. Al pulsar «Entrenar» se incluyen.'; m.className='status'; }
+  else { m.textContent=S.net?'':'Listo para entrenar.'; m.className='status'; }
+  var bs=document.querySelectorAll('#classes .btn.rec');
+  for(var i=0;i<bs.length;i++) bs[i].disabled=!mic.ready||!!rec;
+}
+function stopRun(){ running=false; remaining=0; $('btnRun').textContent='▶ Entrenar'; scheduleSave(); }
+function loop(){
+  if(!running) return;
+  var n=Math.min(PER_FRAME,remaining);
+  trainSteps(n); remaining-=n; recordHist(); renderTraining(); renderFocus();
+  if(remaining<=0){ stopRun(); return; }
+  requestAnimationFrame(loop);
+}
+$('btnStep').addEventListener('click',function(){
+  stopRun(); if(S.stale||!S.net) prepare();
+  trainSteps(1); recordHist(); renderTraining(); renderFocus(); updateButtons();
+});
+$('btnRun').addEventListener('click',function(){
+  if(running){ stopRun(); return; }
+  if(S.stale||!S.net) prepare();
+  running=true; remaining=MAX_AUTO; $('btnRun').textContent='⏸ Pausar';
+  updateButtons(); requestAnimationFrame(loop);
+});
+$('btnReset').addEventListener('click',function(){
+  stopRun(); if(!readiness().ok) return;
+  S.net=null; prepare(); renderTraining(); renderFocus(); updateButtons();
+});
+$('lr').addEventListener('input',function(e){ S.lr=parseFloat(e.target.value); $('lrv').textContent=fmt(S.lr); scheduleSave(); });
+document.querySelectorAll('[data-h]').forEach(function(c){
+  c.addEventListener('click',function(){
+    stopRun(); S.H=parseInt(c.getAttribute('data-h'),10);
+    document.querySelectorAll('[data-h]').forEach(function(b){ b.setAttribute('aria-pressed',parseInt(b.getAttribute('data-h'),10)===S.H?'true':'false'); });
+    S.stale=true; S.net=null; S.hist=[]; S.steps=0; S.hmax=0; renderTraining(); renderFocus(); updateButtons();
+  });
+});
+
+/* ---------- gráficas ---------- */
+var LP={l:40,r:10,t:12,b:22};
+function chartXMax(){ return Math.max(60,S.hist.length?S.hist[S.hist.length-1].s:0); }
+function drawChart(c,key,o){
+  var f=fit(c), ctx=f.ctx, w=f.w, h=f.h, C=colors();
+  ctx.fillStyle=C.bg; ctx.fillRect(0,0,w,h);
+  var H=S.hist, n=H.length;
+  var pw=w-LP.l-LP.r, ph=h-LP.t-LP.b, xMax=chartXMax(), ymin=o.ymin, ymax=o.ymax();
+  var X=function(s){ return LP.l+s/xMax*pw; };
+  var Y=function(v){ return LP.t+ph-(v-ymin)/(ymax-ymin)*ph; };
+  ctx.font=FONT; ctx.lineWidth=1; ctx.strokeStyle=C.grid; ctx.fillStyle=C.muted;
+  [ymin,(ymin+ymax)/2,ymax].forEach(function(v){
+    ctx.beginPath(); ctx.moveTo(LP.l,Y(v)+0.5); ctx.lineTo(w-LP.r,Y(v)+0.5); ctx.stroke();
+    ctx.textAlign='right'; ctx.textBaseline='middle'; ctx.fillText(o.fmt(v),LP.l-6,Y(v));
+  });
+  ctx.textBaseline='top'; ctx.textAlign='left'; ctx.fillText('0',LP.l,h-LP.b+5);
+  ctx.textAlign='right'; ctx.fillText(xMax+' pasos',w-LP.r,h-LP.b+5);
+  if(!n) return;
+  var stride=Math.max(1,Math.ceil(n/800)), i;
+  ctx.strokeStyle=C.text; ctx.lineWidth=2; ctx.lineJoin='round'; ctx.lineCap='round';
+  ctx.beginPath();
+  for(i=0;i<n;i+=stride){ if(i===0) ctx.moveTo(X(H[i].s),Y(H[i][key])); else ctx.lineTo(X(H[i].s),Y(H[i][key])); }
+  ctx.lineTo(X(H[n-1].s),Y(H[n-1][key])); ctx.stroke();
+  var s=S.hov!==null?Math.min(S.hov,n-1):n-1;
+  if(S.hov!==null){
+    ctx.strokeStyle=C.muted; ctx.lineWidth=1;
+    ctx.beginPath(); ctx.moveTo(X(H[s].s)+0.5,LP.t); ctx.lineTo(X(H[s].s)+0.5,LP.t+ph); ctx.stroke();
+    ctx.fillStyle=C.text; ctx.textAlign='right'; ctx.textBaseline='top';
+    ctx.fillText('paso '+H[s].s+' · '+o.fmt(H[s][key]),w-LP.r,LP.t-2);
+  }
+  ctx.lineWidth=2; ctx.strokeStyle=C.bg; ctx.fillStyle=C.text;
+  ctx.beginPath(); ctx.arc(X(H[s].s),Y(H[s][key]),4.5,0,Math.PI*2); ctx.fill(); ctx.stroke();
+}
+var LOSS_O={ymin:0,ymax:function(){ return Math.max(1.2,S.hmax*1.05); },fmt:function(v){ return fmt(v,2); }};
+var ACC_O={ymin:0,ymax:function(){ return 1; },fmt:function(v){ return Math.round(v*100)+'%'; }};
+function drawCharts(){ drawChart($('loss'),'loss',LOSS_O); drawChart($('acc'),'acc',ACC_O); }
+['loss','acc'].forEach(function(id){
+  var c=$(id);
+  function hv(e){
+    if(!S.hist.length) return;
+    var r=c.getBoundingClientRect(), fx=(e.clientX-r.left-LP.l)/(r.width-LP.l-LP.r);
+    var target=clamp(fx,0,1)*chartXMax(), best=0, bd=1e18, i, dd;
+    for(i=0;i<S.hist.length;i++){ dd=Math.abs(S.hist[i].s-target); if(dd<bd){ bd=dd; best=i; } }
+    S.hov=best; drawCharts();
+  }
+  c.addEventListener('pointermove',hv); c.addEventListener('pointerdown',hv);
+  c.addEventListener('pointerleave',function(e){ if(e.pointerType==='mouse'){ S.hov=null; drawCharts(); } });
+});
+function renderTraining(){
+  $('lrv').textContent=fmt(S.lr);
+  var h=S.hist.length?S.hist[S.hist.length-1]:null;
+  $('stSteps').textContent=S.steps;
+  $('stLoss').textContent=h?fmt(h.loss,3):'–';
+  $('stAcc').textContent=h?(h.acc*100).toFixed(1)+'%':'–';
+  var val=!!S.V;
+  $('accName').textContent=val?'Acierto en prueba':'Acierto (entrenamiento)';
+  $('accTitle').textContent=val?'Acierto en grabaciones de prueba':'Acierto en entrenamiento';
+  drawCharts();
+}
+
+/* ---------- barras de probabilidad ---------- */
+function renderBars(names,p){
+  var host=$('bars'), s='', best=0, k;
+  if(!names.length){ host.innerHTML='<div class="note" style="margin:0">Aún no hay red entrenada.</div>'; return; }
+  if(p) for(k=1;k<p.length;k++) if(p[k]>p[best]) best=k;
+  for(k=0;k<names.length;k++){
+    var v=p?p[k]:0;
+    s+='<div class="bar'+(p&&k===best?' top':'')+'"><span class="d">'+esc(names[k])+'</span><span class="track"><span class="fill" style="width:'+(v*100).toFixed(1)+'%"></span></span><span class="pv">'+(p?pct(v):'0%')+'</span></div>';
+  }
+  host.innerHTML=s;
+}
+
+/* ---------- cálculo del audio enfocado ---------- */
+function renderFocus(){
+  var feat=S.focus, el=$('calc');
+  drawSpec($('focusSpec'),feat);
+  drawTiles();
+  if(!feat){ el.innerHTML='<div class="note" style="margin:0">Graba una palabra o toca una miniatura para ver el cálculo.</div>'; return; }
+  if(!S.net){
+    el.innerHTML='<div class="step"><span class="k">① Del audio a 936 números</span><div class="eq">16 000 muestras → 39 ventanas × 24 bandas = '+NIN+' números x</div></div>'+
+      '<div class="note" style="margin:8px 0 0">Entrena la red para ver el resto del cálculo.</div>';
+    return;
+  }
+  var f=forward(S.net,feat), K=S.net.K, H=S.net.H, k, sum=0, ez=[], rows='', best=0, hs=[], i;
+  for(k=0;k<K;k++){ ez[k]=Math.exp(f.z[k]); sum+=ez[k]; if(f.p[k]>f.p[best]) best=k; }
+  for(k=0;k<K;k++) rows+='<tr'+(k===best?' class="top"':'')+'><td>'+esc(S.names[k])+'</td><td>'+fmt(f.z[k])+'</td><td>'+sci(ez[k])+'</td><td>'+pct(f.p[k])+'</td></tr>';
+  for(i=0;i<Math.min(4,H);i++) hs.push(fmt(f.h[i]));
+  el.innerHTML=
+    '<div class="step"><span class="k">① Del audio a números</span>'+
+      '<div class="eq">16 000 muestras → 39 ventanas × 24 bandas = '+NIN+' números x</div></div>'+
+    '<div class="step"><span class="k">② Capa oculta</span>'+
+      '<div class="eq">h<sub>j</sub> = tanh( w<sub>j1</sub>·x₁ + … + w<sub>j'+NIN+'</sub>·x<sub>'+NIN+'</sub> + b<sub>j</sub> )</div>'+
+      '<div class="eq">'+H+' neuronas × '+NIN+' números = '+(H*NIN).toLocaleString('es')+' multiplicaciones.</div>'+
+      '<div class="eq">Resultado: h = ('+hs.join(', ')+(H>4?', …':'')+')</div></div>'+
+    '<div class="step"><span class="k">③ Salida: una neurona por palabra</span>'+
+      '<div class="eq">z<sub>k</sub> = v<sub>k1</sub>·h₁ + … + v<sub>k'+H+'</sub>·h<sub>'+H+'</sub> + c<sub>k</sub></div></div>'+
+    '<div class="step"><span class="k">④ Softmax: de z a probabilidades</span>'+
+      '<div class="eq">p<sub>k</sub> = e<sup>z<sub>k</sub></sup> / Σ e<sup>z</sup></div>'+
+      '<div class="tablewrap"><table><thead><tr><th>palabra</th><th>z</th><th>e<sup>z</sup></th><th>p</th></tr></thead><tbody>'+rows+'</tbody></table></div>'+
+      '<div class="eq" style="margin-top:6px">Σ e<sup>z</sup> = '+sci(sum)+'   (las p suman 100%)</div></div>'+
+    '<div class="step"><span class="k">⑤ Decisión</span>'+
+      '<div class="eq">La mayor es p = '+pct(f.p[best])+' → la red dice: <b>'+esc(S.names[best])+'</b></div></div>';
+}
+function drawTiles(){
+  var c=$('tiles'), net=S.net;
+  if(!net){ c.style.height='0px'; c.style.border='0'; return; }
+  c.style.border='';
+  var H=net.H, cols=H<=16?4:6, rows=Math.ceil(H/cols), gap=6, w=c.clientWidth;
+  var tw=(w-gap*(cols-1))/cols, th=tw*NM/NF;
+  c.style.height=Math.ceil(rows*(th+gap)+2)+'px';
+  var f=fit(c), ctx=f.ctx, C=colors(), j, t, m, mx, v, a, rgb, cw=tw/NF, ch=th/NM, x0, y0;
+  ctx.fillStyle=C.bg; ctx.fillRect(0,0,f.w,f.h);
+  for(j=0;j<H;j++){
+    x0=(j%cols)*(tw+gap); y0=Math.floor(j/cols)*(th+gap)+1;
+    mx=1e-9; for(t=0;t<NIN;t++) mx=Math.max(mx,Math.abs(net.W1[j*NIN+t]));
+    for(t=0;t<NF;t++) for(m=0;m<NM;m++){
+      v=net.W1[j*NIN+t*NM+m]/mx; a=Math.abs(v); rgb=v>=0?C.r1:C.r0;
+      ctx.fillStyle='rgba('+rgb[0]+','+rgb[1]+','+rgb[2]+','+a.toFixed(3)+')';
+      ctx.fillRect(x0+t*cw,y0+th-(m+1)*ch,cw+0.4,ch+0.4);
+    }
+    ctx.strokeStyle=C.grid; ctx.lineWidth=1; ctx.strokeRect(x0+0.5,y0+0.5,tw-1,th-1);
+  }
+}
+
+/* ---------- escuchar en vivo ---------- */
+var liveTimer=0, wake=null;
+function requestWake(){ try{ if(navigator.wakeLock) navigator.wakeLock.request('screen').then(function(l){ wake=l; }).catch(function(){}); }catch(e){} }
+function releaseWake(){ try{ if(wake){ wake.release(); wake=null; } }catch(e){} }
+document.addEventListener('visibilitychange',function(){
+  if(document.visibilityState==='visible' && S.live) requestWake();
+  if(document.visibilityState==='hidden') saveNow();
+});
+function setLive(on){
+  S.live=on;
+  if(on) requestWake(); else releaseWake();
+  $('btnLive').textContent=on?'⏸ Dejar de escuchar':'▶ Escuchar';
+  clearInterval(liveTimer);
+  if(on){
+    $('liveMsg').textContent='Escuchando… di una de tus palabras y espera un instante.';
+    liveTimer=setInterval(liveTick,200);
+  } else { $('liveMsg').textContent='Pulsa «Escuchar» para probar.'; }
+}
+$('btnLive').addEventListener('click',function(){ setLive(!S.live); });
+function liveTick(){
+  if(!mic.ready||!S.net||rec) return;
+  var buf=lastN(RAWLEN), now=performance.now();
+  drawSpec($('liveSpec'),features(buf,RAWLEN-CLIP));
+  if(now-S.lastShow>1800 && S.result){ S.result=null; $('liveWord').textContent='…'; $('liveConf').textContent=''; }
+  if(now-S.lastTrig<1100) return;
+  var c=centerOf(buf,RAWLEN,S.gate,0);
+  if(c<CLIP/2 || c>RAWLEN-CLIP/2) return;
+  var e=energy(buf,RAWLEN), mx=0, i, tail=0;
+  for(i=0;i<e.length;i++) if(e[i]>mx) mx=e[i];
+  for(i=e.length-8;i<e.length;i++) tail+=e[i]/8;
+  if(tail>0.35*mx) return;
+  S.lastTrig=now; S.lastShow=now;
+  var feat=features(cropAt(buf,c,0),0), f=forward(S.net,feat), best=0, k;
+  for(k=1;k<f.p.length;k++) if(f.p[k]>f.p[best]) best=k;
+  S.result={p:f.p,best:best}; S.focus=feat;
+  var sure=f.p[best]>=0.6, nm=S.names[best];
+  var isNoise=CLS.some(function(cl){ return cl.noise&&cl.name===nm; });
+  $('liveWord').textContent=sure?(isNoise?'(ruido)':nm):'No estoy seguro';
+  $('liveConf').textContent=sure?pct(f.p[best])+' de seguridad':'La más probable: '+nm+' ('+pct(f.p[best])+')';
+  renderBars(S.names,f.p); renderFocus();
+}
+
+
+/* ---------- guardado en el navegador (IndexedDB) ---------- */
+var DB={db:null}, saveTimer=0;
+function dbOpen(cb){
+  try{
+    var req=indexedDB.open('reconoce-palabras',1);
+    req.onupgradeneeded=function(){ req.result.createObjectStore('kv'); };
+    req.onsuccess=function(){ DB.db=req.result; cb(); };
+    req.onerror=function(){ cb(); };
+    req.onblocked=function(){ cb(); };
+  }catch(e){ cb(); }
+}
+function scheduleSave(){ clearTimeout(saveTimer); saveTimer=setTimeout(saveNow,600); }
+function toI16(a){ var o=new Int16Array(a.length), i; for(i=0;i<a.length;i++) o[i]=Math.round(clamp(a[i],-1,1)*32767); return o; }
+function saveNow(){
+  if(!DB.db) return;
+  clearTimeout(saveTimer);
+  try{
+    var st={v:1,H:S.H,lr:S.lr,gate:S.gate,
+      classes:CLS.map(function(c){ return {name:c.name,noise:!!c.noise,clips:c.clips.map(function(k){ return {raw:toI16(k.raw),center:k.center}; })}; }),
+      net:S.net?{H:S.net.H,K:S.net.K,W1:S.net.W1,b1:S.net.b1,W2:S.net.W2,b2:S.net.b2,names:S.names}:null};
+    var tx=DB.db.transaction('kv','readwrite'); tx.objectStore('kv').put(st,'state');
+  }catch(e){}
+}
+function dbLoad(cb){
+  if(!DB.db){ cb(null); return; }
+  try{
+    var r=DB.db.transaction('kv','readonly').objectStore('kv').get('state');
+    r.onsuccess=function(){ cb(r.result||null); };
+    r.onerror=function(){ cb(null); };
+  }catch(e){ cb(null); }
+}
+function dbClear(){
+  if(!DB.db) return;
+  try{ DB.db.transaction('kv','readwrite').objectStore('kv').delete('state'); }catch(e){}
+}
+function syncControls(){
+  $('sens').value=S.gate; syncGate();
+  $('lr').value=S.lr; $('lrv').textContent=fmt(S.lr);
+  document.querySelectorAll('[data-h]').forEach(function(b){ b.setAttribute('aria-pressed',parseInt(b.getAttribute('data-h'),10)===S.H?'true':'false'); });
+}
+function restoreState(st){
+  if(!st||st.v!==1||!st.classes||!st.classes.length) return false;
+  CLS.length=0;
+  st.classes.forEach(function(c){
+    var o={name:c.name,noise:!!c.noise,clips:[]};
+    c.clips.forEach(function(k){
+      var raw=new Float32Array(k.raw.length), i;
+      for(i=0;i<raw.length;i++) raw[i]=k.raw[i]/32767;
+      o.clips.push({raw:raw,center:k.center,feat:features(cropAt(raw,k.center,0),0)});
+    });
+    CLS.push(o);
+  });
+  S.H=st.H||16; S.lr=st.lr||0.05; S.gate=st.gate||0.02;
+  if(st.net && st.net.names && st.net.W1){
+    S.net={H:st.net.H,K:st.net.K,W1:st.net.W1,b1:st.net.b1,W2:st.net.W2,b2:st.net.b2};
+    S.names=st.net.names; S.sig=S.names.join('|')+'#'+S.net.H;
+  }
+  S.stale=true;
+  return true;
+}
+$('btnWipe').addEventListener('click',function(){
+  if(!confirm('¿Borrar todas las grabaciones y la red guardadas en este navegador?')) return;
+  stopRun(); setLive(false);
+  CLS.length=0; CLS.push({name:'Fondo',noise:true,clips:[]},{name:'sí',clips:[]},{name:'no',clips:[]});
+  S.net=null; S.names=[]; S.sig=''; S.hist=[]; S.steps=0; S.hmax=0; S.focus=null; S.result=null; S.stale=true;
+  dbClear(); renderClasses(); updateButtons(); renderAll();
+});
+
+/* ---------- arranque ---------- */
+function renderAll(){ renderTraining(); renderBars(S.names,S.result?S.result.p:null); renderFocus(); }
+window.addEventListener('resize',function(){ renderClasses(); renderAll(); });
+try{ window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change',function(){ renderClasses(); renderAll(); }); }catch(e){}
+
+window.__kw={
+  S:S, CLS:CLS,
+  addWave:function(ci,raw,noise){
+    var c=noise?RAWLEN/2:centerOf(raw,RAWLEN,S.gate,0);
+    if(c<0) return false;
+    CLS[ci].clips.push({raw:raw,center:c,feat:features(cropAt(raw,c,0),0)}); S.stale=true; return true;
+  },
+  refresh:function(){ renderClasses(); updateButtons(); },
+  train:function(n){ if(S.stale||!S.net) prepare(); trainSteps(n); recordHist(); renderTraining(); renderFocus(); updateButtons(); },
+  predictWave:function(raw){
+    var c=centerOf(raw,RAWLEN,S.gate,0); if(c<0) return null;
+    var f=forward(S.net,features(cropAt(raw,c,0),0)), b=0, k;
+    for(k=1;k<f.p.length;k++) if(f.p[k]>f.p[b]) b=k;
+    return S.names[b];
+  },
+  startMic:startMic, saveNow:saveNow, record:recordClip, ring:function(){ return lastN(RAWLEN); }, micReady:function(){ return mic.ready; },
+  recDone:function(){ return !rec; }
+};
+
+syncGate(); renderClasses(); updateButtons(); renderAll(); levelLoop();
+dbOpen(function(){
+  dbLoad(function(st){
+    if(st && restoreState(st)){ syncControls(); renderClasses(); updateButtons(); renderAll(); }
+  });
+});
+})();
+</script>
+</body>
+</html>
