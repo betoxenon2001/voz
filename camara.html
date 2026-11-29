@@ -1,0 +1,600 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mano y brazo en tiempo real</title>
+<style>
+:root{
+  color-scheme: light;
+  --bg:#ffffff; --card:#f5f5f3; --text:#191919; --muted:#666666; --line:#dcdcd8; --grid:#e2e2de;
+  --c0:#f47230; --c1:#257de0;
+  --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark){
+  :root{
+    color-scheme: dark;
+    --bg:#191919; --card:#232323; --text:#efefef; --muted:#9c9c9c; --line:#3a3a3a; --grid:#303030;
+    --c0:#e76624; --c1:#338ced;
+  }
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-text-size-adjust:100%}
+main{max-width:640px;margin:0 auto;padding:16px 14px 40px}
+h1{font-size:1.5rem;line-height:1.2;margin:8px 0 6px}
+h2{font-size:1.1rem;margin:0 0 10px;display:flex;align-items:center;gap:8px}
+h3{font-size:.95rem;margin:16px 0 6px}
+.num{display:inline-grid;place-items:center;width:26px;height:26px;border-radius:50%;background:var(--text);color:var(--bg);font-size:.85rem;font-weight:700;flex:none}
+.lead{color:var(--muted);margin:0 0 4px}
+.card{background:var(--card);border-radius:14px;padding:14px;margin:14px 0}
+.note{color:var(--muted);font-size:.88rem;margin:8px 0}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0;align-items:center}
+.chips .lbl{font-size:.85rem;color:var(--muted);margin-right:2px}
+button{font:inherit;cursor:pointer}
+.chip{border:1px solid var(--line);background:var(--bg);color:var(--text);border-radius:999px;padding:6px 14px;min-height:40px}
+.chip[aria-pressed="true"]{background:var(--text);color:var(--bg);border-color:var(--text)}
+canvas{display:block;width:100%;background:var(--bg);border-radius:8px;border:1px solid var(--line)}
+canvas.tile{aspect-ratio:1/1;height:auto;background:#000;border-radius:6px}
+.btns{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}
+.btn{border:1px solid var(--text);background:var(--text);color:var(--bg);border-radius:10px;padding:8px 16px;min-height:44px;font-weight:600}
+.btn.alt{background:var(--bg);color:var(--text)}
+.btn.sm{min-height:40px;padding:6px 14px}
+.btn:disabled{opacity:.4;cursor:default}
+.center{display:flex;justify-content:center}
+.trio{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:10px}
+.trio figure,.tiles figure{margin:0;text-align:center}
+.trio figcaption,.tiles figcaption{font-size:.74rem;color:var(--muted);line-height:1.2;margin-top:4px}
+.kwrap{display:flex;gap:14px;align-items:center;flex-wrap:wrap;margin:8px 0}
+.kgrid{display:grid;grid-template-columns:repeat(3,44px);gap:3px}
+.kc{width:44px;height:44px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--text);font-family:var(--mono);font-weight:700;font-size:1rem;padding:0}
+.kc.p{background:color-mix(in srgb,var(--c1) 55%,var(--bg));color:#fff;border-color:transparent}
+.kc.n{background:color-mix(in srgb,var(--c0) 60%,var(--bg));color:#fff;border-color:transparent}
+.kinfo{flex:1;min-width:150px;font-size:.88rem;color:var(--muted)}
+.calc{background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin-top:10px}
+.step+.step{margin-top:12px}
+.k{font-weight:700;font-size:.9rem}
+.eq{font-family:var(--mono);font-size:.8rem;line-height:1.55;margin-top:2px;overflow-wrap:anywhere}
+.eq b{font-weight:700}
+.mul{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;margin:6px 0;font-family:var(--mono);font-size:.74rem}
+.mul div{border:1px solid var(--line);border-radius:6px;padding:3px 2px;text-align:center;line-height:1.3}
+.mul div b{display:block;font-size:.8rem}
+.stats{display:flex;flex-wrap:wrap;gap:4px 16px;font-size:.9rem;margin:6px 0 6px}
+.stats b{font-family:var(--mono)}
+.legend{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:.82rem;margin:8px 0 2px}
+.sw{display:inline-block;width:18px;height:0;border-top:3px solid;margin-right:5px;vertical-align:3px}
+.sw.d{border-top-style:dashed}
+#acc{height:170px;touch-action:pan-y}
+.tiles{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.pad{max-width:300px;margin:0 auto}
+#draw{aspect-ratio:1/1;touch-action:none;cursor:crosshair;background:#000;height:auto}
+.pair{display:grid;grid-template-columns:96px 1fr 1fr;gap:12px;align-items:start;margin-top:12px}
+.pair>div>.gt{font-weight:600;font-size:.8rem;margin-bottom:2px;white-space:nowrap}
+.verdict .gt{font-weight:600;font-size:.8rem;margin-bottom:2px;display:flex;align-items:center}
+.verdict .big{font-size:2.6rem;line-height:1.05;font-weight:700}
+.verdict .conf{font-size:.8rem;color:var(--muted)}
+.bar{display:grid;grid-template-columns:18px 1fr 48px;align-items:center;gap:8px;min-height:22px}
+.bar .d{font-family:var(--mono);font-size:.85rem;text-align:center}
+.track{display:block;height:11px;background:var(--bg);border:1px solid var(--line);border-radius:6px;overflow:hidden}
+.fill{display:block;height:100%;width:0;background:var(--muted);border-radius:6px}
+.bar.top .fill{background:var(--text)}
+.bar .pv{font-family:var(--mono);font-size:.8rem;text-align:right}
+.tablewrap{overflow:auto;border:1px solid var(--line);border-radius:8px;background:var(--bg);margin-top:6px}
+table{border-collapse:collapse;width:100%;font-family:var(--mono);font-size:.76rem}
+th,td{padding:3px 7px;text-align:right;white-space:nowrap}
+th{border-bottom:1px solid var(--line);font-weight:600}
+td:first-child,th:first-child{text-align:left}
+tr.top td{font-weight:700}
+details{margin-top:10px;font-size:.88rem}
+summary{cursor:pointer;font-weight:600;min-height:32px}
+details p{margin:6px 0;color:var(--muted)}
+sub{font-size:.7em}
+
+details.card>summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:8px;min-height:36px}
+details.card>summary::-webkit-details-marker{display:none}
+details.card>summary h2{margin:0;flex:1}
+details.card>summary::after{content:'▾';color:var(--muted);transition:transform .15s}
+details.card:not([open])>summary::after{transform:rotate(-90deg)}
+details.card[open]>summary{margin-bottom:10px}
+.nav{display:flex;gap:6px;overflow-x:auto;margin:10px 0 0;padding-bottom:2px;scrollbar-width:none}
+.nav a{flex:none;border:1px solid var(--line);background:var(--bg);color:var(--text);border-radius:999px;padding:6px 12px;text-decoration:none;font-size:.88rem;min-height:38px;display:inline-flex;align-items:center}
+.dock{position:fixed;left:0;right:0;bottom:0;z-index:20;background:var(--bg);border-top:1px solid var(--line);padding:8px 12px calc(8px + env(safe-area-inset-bottom))}
+.dock .wrap{max-width:640px;margin:0 auto}
+.dock .in{display:flex;align-items:center;gap:10px}
+.dock .btn{padding:8px 12px}
+.dock .st{flex:1;font-size:.76rem;line-height:1.35;min-width:0}
+.dock .st b{font-family:var(--mono);font-weight:700}
+.dock #btnCfg{min-width:46px;padding:8px 10px}
+.sheet{max-height:50vh;overflow:auto;border-bottom:1px solid var(--line);margin-bottom:8px;padding-bottom:8px;overscroll-behavior:contain}
+.sheet[hidden]{display:none}
+.sheet h3{margin:4px 0 2px}
+.srow{display:grid;grid-template-columns:1.05fr 1fr 54px;align-items:center;gap:8px;min-height:48px}
+.srow label{font-size:.88rem;line-height:1.2}
+.srow label small{display:block;color:var(--muted);font-size:.7rem;line-height:1.15;margin-top:2px}
+.srow output{font-family:var(--mono);font-size:.85rem;text-align:right}
+input[type=range]{width:100%;height:32px;accent-color:var(--text);margin:0}
+.kc.sel{box-shadow:0 0 0 3px var(--text)}
+.wrow{display:grid;grid-template-columns:auto 1fr 52px;align-items:center;gap:8px;margin:6px 0 2px;font-size:.88rem}
+.wrow output{font-family:var(--mono);text-align:right}
+.ptext{text-align:center;font-size:.9rem;margin-top:10px}
+.pos{display:grid;grid-template-columns:1fr 1.7fr 1fr;gap:8px;margin-top:6px}
+@media (pointer:coarse){ .btn.sm{min-height:44px} .chip{min-height:44px} .btn{min-height:46px} }
+
+[hidden]{display:none!important}
+.hd{max-width:640px;margin:0 auto;padding:10px 14px 0}
+.hd h1{font-size:1.25rem;margin:0}
+.hd .lead{font-size:.85rem;margin:2px 0 6px}
+.top{position:sticky;top:0;z-index:15;background:var(--bg);padding:4px 0 6px;border-bottom:1px solid var(--line)}
+.top .in{max-width:640px;margin:0 auto;padding:0 14px}
+.stagewrap{position:relative;width:100%;height:240px;background:#0c0c0c;border-radius:10px;overflow:hidden}
+#stage{position:absolute;inset:0;width:100%;height:100%;border:0;border-radius:10px;background:transparent}
+#vid{position:absolute;left:-9999px;top:0;width:2px;height:2px;opacity:0;pointer-events:none}
+.empty{position:absolute;inset:0;display:grid;place-items:center;text-align:center;padding:20px;color:#cfcfcf;font-size:.92rem;pointer-events:none}
+.statusl{font-size:.8rem;color:var(--muted);min-height:1.3em;margin:4px 0 2px;line-height:1.3}
+.statusl.err{color:#c0392b;font-weight:600}
+@media (prefers-color-scheme: dark){.statusl.err{color:#ec6a5c}}
+.legend span{display:inline-flex;align-items:center}
+.sw{width:16px;margin-right:4px}
+main{padding-bottom:90px}
+.stats b{font-family:var(--mono)}
+.fb{display:grid;grid-template-columns:62px 1fr 52px;align-items:center;gap:8px;min-height:24px;font-size:.85rem}
+.fb .tr{height:11px;background:var(--bg);border:1px solid var(--line);border-radius:6px;overflow:hidden}
+.fb .tr>i{display:block;height:100%;width:0;border-radius:6px}
+.fb .v{font-family:var(--mono);text-align:right;font-size:.8rem}
+.calc .eq{margin-top:3px}
+.calc .step+.step{margin-top:10px}
+.chip.on{background:var(--text);color:var(--bg);border-color:var(--text)}
+.sheet h3{margin:8px 0 2px;font-size:.88rem}
+.dock .btn{min-width:46px}
+
+.sheet{max-height:42vh}
+</style>
+</head>
+<body>
+
+<header class="hd"><h1>Mano y brazo en tiempo real</h1>
+  <p class="lead">Una CNN ya entrenada encuentra 21 puntos en tu mano y 33 en tu cuerpo. Con esos puntos calculamos vectores y ángulos.</p></header>
+<div class="top"><div class="in">
+  <div class="stagewrap" id="stageWrap">
+    <canvas id="stage" aria-label="Cámara con puntos y vectores"></canvas>
+    <video id="vid" playsinline muted autoplay></video>
+    <div class="empty" id="empty">Pulsa ▶ Iniciar y permite la cámara.<br><small>La primera vez descarga el modelo (unos pocos MB).</small></div>
+  </div>
+  <div class="statusl" id="statusl"></div>
+  <div class="legend" id="legend" aria-label="Colores">
+    <span><i class="sw" style="border-color:#f47230"></i>Pulgar</span><span><i class="sw" style="border-color:#257de0"></i>Índice</span><span><i class="sw" style="border-color:#00b894"></i>Medio</span><span><i class="sw" style="border-color:#f2a600"></i>Anular</span><span><i class="sw" style="border-color:#ee7fac"></i>Meñique</span><span><i class="sw" style="border-color:#a678f0"></i>Brazo</span>
+  </div>
+</div></div>
+
+<main>
+  <details class="card" id="c1" open>
+    <summary><h2>Lo que ve la red</h2></summary>
+    <div class="stats" id="stats"></div>
+    <div id="fbars"></div>
+    <p class="note" id="fnote">Flexión = cuánto se dobla cada dedo en su articulación del medio (0° = dedo recto).</p>
+  </details>
+
+  <details class="card" id="c2" open>
+    <summary><h2>Cálculo paso a paso</h2></summary>
+    <p class="note" style="margin-top:0">Elige qué articulación calcular. Se resalta en la cámara y se calcula con tus números en vivo.</p>
+    <div class="chips" id="selChips">
+      <button class="chip" type="button" data-s="th">Pulgar</button><button class="chip" type="button" data-s="in">Índice</button><button class="chip" type="button" data-s="me">Medio</button><button class="chip" type="button" data-s="an">Anular</button><button class="chip" type="button" data-s="pi">Meñique</button><button class="chip" type="button" data-s="elL">Codo izq.</button><button class="chip" type="button" data-s="elR">Codo der.</button>
+    </div>
+    <div class="chips"><button class="btn alt sm" id="btnHand" type="button">Mano: 1</button><button class="btn alt sm" id="btnFreeze" type="button">⏸ Congelar cálculo</button></div>
+    <div class="calc" id="calc"><span class="note">Inicia la cámara y muestra la mano (o el brazo, para el codo).</span></div>
+  </details>
+
+  <details class="card" id="c3">
+    <summary><h2>¿Cómo lo hace la CNN?</h2></summary>
+    <div class="step"><span class="k">① Encontrar la mano</span><div class="eq" style="font-family:inherit">Una primera CNN revisa la imagen completa y dibuja una caja alrededor de la palma. Solo corre cuando pierde la mano; mientras la sigue, reutiliza la posición del cuadro anterior.</div></div>
+    <div class="step"><span class="k">② Ubicar 21 puntos</span><div class="eq" style="font-family:inherit">Se recorta la mano y una segunda CNN, con la misma idea de convoluciones que ya usaste (filtros que recorren la imagen), devuelve 21 puntos con x, y y una profundidad z relativa. También dice si es mano izquierda o derecha.</div></div>
+    <div class="step"><span class="k">③ Brazo y cuerpo</span><div class="eq" style="font-family:inherit">Otro par de CNN hace lo mismo con el cuerpo: 33 puntos (hombros, codos, muñecas…). Con ellos calculamos el codo.</div></div>
+    <div class="step"><span class="k">④ Lo que hacemos nosotros</span><div class="eq" style="font-family:inherit">La red solo entrega puntos. Los vectores, los ángulos y la velocidad los calcula esta página con matemáticas simples (resta de puntos, producto punto, arccos). Mira «Cálculo paso a paso».</div></div>
+    <p class="note">Estos modelos ya vienen entrenados con muchísimas imágenes (MediaPipe de Google). Entrenar uno igual desde cero no es práctico en un celular, pero sí podemos entrenar encima de sus puntos, por ejemplo un clasificador de gestos.</p>
+  </details>
+
+  <details class="card" id="c4">
+    <summary><h2>Mapa de los 21 puntos de la mano</h2></summary>
+    <div class="tablewrap"><table><thead><tr><th>dedo</th><th>puntos (base → punta)</th></tr></thead><tbody>
+      <tr><td>Muñeca</td><td>0</td></tr>
+      <tr><td>Pulgar</td><td>1 · 2 · 3 · 4</td></tr>
+      <tr><td>Índice</td><td>5 · 6 · 7 · 8</td></tr>
+      <tr><td>Medio</td><td>9 · 10 · 11 · 12</td></tr>
+      <tr><td>Anular</td><td>13 · 14 · 15 · 16</td></tr>
+      <tr><td>Meñique</td><td>17 · 18 · 19 · 20</td></tr>
+    </tbody></table></div>
+    <p class="note">Brazo (cuerpo): hombros 11 y 12, codos 13 y 14, muñecas 15 y 16 (izquierdo y derecho de la persona).</p>
+  </details>
+</main>
+
+<div class="dock" id="dock"><div class="wrap">
+  <div class="sheet" id="sheet" hidden role="region" aria-label="Ajustes y parámetros"></div>
+  <div class="in">
+    <button class="btn" id="btnGo" type="button">▶ Iniciar</button>
+    <button class="btn alt" id="btnFlip" type="button" aria-label="Cambiar de cámara" title="Cambiar de cámara">🔄</button>
+    <div class="st" id="dockSt"></div>
+    <button class="btn alt" id="btnCfg" type="button" aria-expanded="false" aria-controls="sheet" aria-label="Ajustes y parámetros" title="Ajustes">⚙</button>
+  </div>
+</div></div>
+<script>
+(function(){
+'use strict';
+function $(id){return document.getElementById(id);}
+function clamp(v,a,b){return v<a?a:(v>b?b:v);}
+var Q=new URLSearchParams(location.search);
+var LIBS=Q.get('lib')?[Q.get('lib')]:['https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.2.3','https://unpkg.com/@mediapipe/tasks-vision@1.2.3'];
+var HAND_URL=Q.get('hand')||'https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task';
+var POSE_URL=Q.get('pose')||'https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/latest/pose_landmarker_lite.task';
+
+/* ---------- ajustes ---------- */
+var DEF={hand:true,arm:true,pts:true,bones:true,arrows:true,vel:true,ang:true,num:false,flip:false,gpu:true,numHands:2,conf:.5,smooth:.4,velScale:1,res:480,cam:'user'};
+var CFG={}; (function(){var k,sv={};try{sv=JSON.parse(localStorage.getItem('cam.cfg')||'{}');}catch(e){}for(k in DEF)CFG[k]=(k in sv)?sv[k]:DEF[k];})();
+function saveCfg(){try{localStorage.setItem('cam.cfg',JSON.stringify(CFG));}catch(e){}}
+var TOG=[['hand','Mano'],['arm','Brazo'],['pts','Puntos'],['bones','Huesos'],['arrows','Flechas (vectores)'],['vel','Velocidad'],['ang','Ángulos'],['num','Números'],['flip','Invertir izq./der.'],['gpu','Usar GPU']];
+var SPEC=[
+ {k:'numHands',label:'Manos máximas',hint:'1 va más rápido',min:1,max:2,step:1,fmt:function(v){return v;},live:true},
+ {k:'conf',label:'Confianza mínima',hint:'Más alto = menos falsos puntos',min:.3,max:.9,step:.05,fmt:function(v){return v.toFixed(2);},live:true},
+ {k:'smooth',label:'Suavizado',hint:'Más alto = menos temblor, más retraso',min:0,max:.85,step:.05,fmt:function(v){return v.toFixed(2);}},
+ {k:'velScale',label:'Largo de flecha de velocidad',hint:'Solo dibujo',min:.3,max:3,step:.1,fmt:function(v){return '×'+v.toFixed(1);}},
+ {k:'res',label:'Resolución de cámara ↻',hint:'Menor = más fluido',min:360,max:720,step:120,fmt:function(v){return v+'p';},restartCam:true}
+];
+
+/* ---------- estado ---------- */
+var S={running:false,starting:false,mod:null,fs:null,hand:null,pose:null,stream:null,raf:0,lastT:-1,
+  hands:[],arm:null,msHand:0,msPose:0,fps:0,fpsN:0,fpsT:0,fake:null,sel:'in',handSel:0,freeze:false,frozen:null,vw:640,vh:480,calcT:0,uiT:0,lastSeen:0};
+var vid=$('vid'),stage=$('stage'),ctx=stage.getContext('2d'),wrap=$('stageWrap');
+var DPR=Math.min(2,window.devicePixelRatio||1),CW=300,CH=240;
+function mirror(){return CFG.cam==='user';}
+
+/* ---------- geometría de la mano ---------- */
+var FINGERS=[
+ {k:'th',n:'Pulgar',v:3,col:'#f47230',names:['MCP','IP','punta']},
+ {k:'in',n:'Índice',v:6,col:'#257de0',names:['MCP (nudillo)','PIP','DIP']},
+ {k:'me',n:'Medio',v:10,col:'#00b894',names:['MCP (nudillo)','PIP','DIP']},
+ {k:'an',n:'Anular',v:14,col:'#f2a600',names:['MCP (nudillo)','PIP','DIP']},
+ {k:'pi',n:'Meñique',v:18,col:'#ee7fac',names:['MCP (nudillo)','PIP','DIP']}];
+var FCOL=FINGERS.map(function(f){return f.col;});
+var BONES=[[0,1,0],[1,2,0],[2,3,0],[3,4,0],[0,5,1],[5,6,1],[6,7,1],[7,8,1],[9,10,2],[10,11,2],[11,12,2],[13,14,3],[14,15,3],[15,16,3],[17,18,4],[18,19,4],[19,20,4]];
+var PALM=[[5,9],[9,13],[13,17],[0,17]];
+var TIPS=[0,4,8,12,16,20];
+function ptColor(j){return j===0?'#ffffff':FCOL[Math.floor((j-1)/4)];}
+var ARMC='#a678f0';
+var ARM_SIDES={elL:{n:'Codo izquierdo',s:11,e:13,w:15},elR:{n:'Codo derecho',s:12,e:14,w:16}};
+
+function angle3(a,b,c){
+  var u=[a.x-b.x,a.y-b.y,a.z-b.z],v=[c.x-b.x,c.y-b.y,c.z-b.z];
+  var dot=u[0]*v[0]+u[1]*v[1]+u[2]*v[2],nu=Math.hypot(u[0],u[1],u[2]),nv=Math.hypot(v[0],v[1],v[2]);
+  var cs=nu*nv>0?clamp(dot/(nu*nv),-1,1):1;
+  return {u:u,v:v,dot:dot,nu:nu,nv:nv,cos:cs,deg:Math.acos(cs)*180/Math.PI};
+}
+function fingerAngle(h,f){var wl=h.wl;return angle3(wl[f.v-1],wl[f.v],wl[f.v+1]);}
+
+/* ---------- carga de la biblioteca y los modelos ---------- */
+function withTimeout(p,ms,msg){return new Promise(function(ok,ko){var t=setTimeout(function(){ko(new Error(msg));},ms);p.then(function(v){clearTimeout(t);ok(v);},function(e){clearTimeout(t);ko(e);});});}
+async function loadLib(){
+  if(S.mod)return;
+  var err=null,i;
+  for(i=0;i<LIBS.length;i++){
+    try{
+      var mod=await withTimeout(import(LIBS[i]+'/vision_bundle.mjs'),25000,'tiempo agotado');
+      S.fs=await withTimeout(mod.FilesetResolver.forVisionTasks(LIBS[i]+'/wasm'),25000,'tiempo agotado');
+      S.mod=mod;return;
+    }catch(e){err=e;}
+  }
+  throw new Error('No pude cargar la biblioteca de visión ('+(err&&err.message)+'). Revisa tu conexión a internet.');
+}
+async function mkLandmarker(Cls,opts,url){
+  var base=function(d){return {modelAssetPath:url,delegate:d};};
+  opts.runningMode='VIDEO';
+  try{
+    opts.baseOptions=base(CFG.gpu?'GPU':'CPU');
+    return await withTimeout(Cls.createFromOptions(S.fs,opts),60000,'tiempo agotado cargando el modelo');
+  }catch(e){
+    if(!CFG.gpu)throw e;
+    opts.baseOptions=base('CPU');
+    return await withTimeout(Cls.createFromOptions(S.fs,opts),60000,'tiempo agotado cargando el modelo');
+  }
+}
+function handOpts(){return {numHands:CFG.numHands,minHandDetectionConfidence:CFG.conf,minHandPresenceConfidence:CFG.conf,minTrackingConfidence:CFG.conf};}
+function poseOpts(){return {numPoses:1,minPoseDetectionConfidence:CFG.conf,minPosePresenceConfidence:CFG.conf,minTrackingConfidence:CFG.conf};}
+async function ensureModels(){
+  if(S.fake)return;
+  await loadLib();
+  if(CFG.hand&&!S.hand){setMsg('Cargando el modelo de la mano…');S.hand=await mkLandmarker(S.mod.HandLandmarker,handOpts(),HAND_URL);}
+  if(CFG.arm&&!S.pose){setMsg('Cargando el modelo del brazo…');S.pose=await mkLandmarker(S.mod.PoseLandmarker,poseOpts(),POSE_URL);}
+}
+
+/* ---------- cámara ---------- */
+function camConstraints(){
+  var h=CFG.res,w=Math.round(h*4/3);
+  return {audio:false,video:{facingMode:{ideal:CFG.cam==='user'?'user':'environment'},width:{ideal:w},height:{ideal:h}}};
+}
+async function openCam(){
+  closeCam();
+  var st=await navigator.mediaDevices.getUserMedia(camConstraints());
+  S.stream=st;vid.srcObject=st;
+  st.getVideoTracks().forEach(function(t){t.onended=function(){if(S.stream===st){stop('La cámara se detuvo.');}};});
+  await vid.play();
+  await new Promise(function(r){if(vid.videoWidth)r();else vid.onloadedmetadata=function(){r();};});
+  S.vw=vid.videoWidth;S.vh=vid.videoHeight;S.lastT=-1;S.hands=[];S.arm=null;layout();
+}
+function closeCam(){
+  if(S.stream){S.stream.getTracks().forEach(function(t){t.onended=null;t.stop();});S.stream=null;}
+  vid.srcObject=null;
+}
+function camError(e){
+  var n=e&&e.name;
+  if(n==='NotAllowedError'||n==='SecurityError')return 'No hay permiso de cámara. En Brave/Chrome toca el candado junto a la dirección → Permisos → Cámara → Permitir, y recarga.';
+  if(n==='NotFoundError'||n==='OverconstrainedError')return 'No encontré esa cámara en este dispositivo.';
+  if(n==='NotReadableError')return 'La cámara está en uso por otra app. Ciérrala e intenta de nuevo.';
+  if(!window.isSecureContext)return 'La cámara solo funciona con https (usa la dirección de GitHub Pages).';
+  return 'No pude abrir la cámara ('+(e&&e.message||n)+').';
+}
+async function start(){
+  if(S.running||S.starting)return;
+  S.starting=true;setErr('');ui();
+  try{
+    if(!S.fake&&!(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia))throw {cam:{name:'SecurityError'}};
+    setMsg('Pidiendo la cámara…');
+    var camP=openCam().catch(function(e){throw {cam:e};});
+    var modP=ensureModels().catch(function(e){throw {mod:e};});
+    await Promise.all([camP,modP]);
+    S.running=true;S.starting=false;S.lastSeen=0;$('empty').hidden=true;
+    cancelAnimationFrame(S.raf);S.raf=requestAnimationFrame(loop);
+    setMsg('Muestra tu mano o tu brazo a la cámara.');ui();
+  }catch(e){
+    closeCam();S.starting=false;S.running=false;
+    if(e&&e.cam!==undefined)setErr(camError(e.cam));
+    else setErr('No pude cargar el modelo: '+((e&&e.mod&&e.mod.message)||(e&&e.message)||'error')+'. Revisa tu conexión a internet e intenta otra vez.');
+    ui();
+  }
+}
+function stop(msg){
+  S.running=false;S.starting=false;cancelAnimationFrame(S.raf);closeCam();
+  S.hands=[];S.arm=null;ctx.setTransform(1,0,0,1,0,0);ctx.clearRect(0,0,stage.width,stage.height);
+  $('empty').hidden=false;
+  setMsg(msg||'Detenido. La cámara está apagada.');ui();
+}
+async function flipCam(){
+  CFG.cam=CFG.cam==='user'?'environment':'user';saveCfg();
+  if(!S.running){ui();return;}
+  try{await openCam();setErr('');}catch(e){CFG.cam=CFG.cam==='user'?'environment':'user';saveCfg();setErr(camError(e));try{await openCam();}catch(e2){stop(camError(e2));}}
+  ui();
+}
+
+/* ---------- detección ---------- */
+function ema(prev,v,a){return prev?prev+(v-prev)*.2:v;}
+function smoothPts(prev,cur,a){
+  if(!prev||prev.length!==cur.length)return cur.map(function(p){return {x:p.x,y:p.y,z:p.z,visibility:p.visibility};});
+  return cur.map(function(p,j){var q=prev[j];return {x:q.x+(p.x-q.x)*a,y:q.y+(p.y-q.y)*a,z:q.z+(p.z-q.z)*a,visibility:p.visibility};});
+}
+function detect(now){
+  var a=1-CFG.smooth,hands=[],i,t0,res;
+  if(S.fake){var f=S.fake(now);res=f.hands||[];S.pose_res=f.pose||null;
+    res.forEach(function(h){hands.push(mkHand(h.landmarks,h.worldLandmarks,h.label,h.score,now,a));});
+    S.arm=f.pose?mkArm(f.pose,a):null;
+  }else{
+    if(CFG.hand&&S.hand){
+      t0=performance.now();
+      try{res=S.hand.detectForVideo(vid,now);}catch(e){res=null;}
+      S.msHand=ema(S.msHand,performance.now()-t0);
+      if(res&&res.landmarks){for(i=0;i<res.landmarks.length;i++){
+        var cat=res.handedness&&res.handedness[i]&&res.handedness[i][0];
+        hands.push(mkHand(res.landmarks[i],res.worldLandmarks[i],cat?cat.categoryName:'?',cat?cat.score:0,now,a));
+      }}
+    }
+    if(CFG.arm&&S.pose){
+      t0=performance.now();var pr=null;
+      try{pr=S.pose.detectForVideo(vid,now);}catch(e){pr=null;}
+      S.msPose=ema(S.msPose,performance.now()-t0);
+      S.arm=(pr&&pr.landmarks&&pr.landmarks[0])?mkArm({landmarks:pr.landmarks[0],worldLandmarks:pr.worldLandmarks[0]},a):null;
+    }else if(!CFG.arm)S.arm=null;
+  }
+  if(!CFG.hand)hands=[];
+  S.hands=hands;if(hands.length||S.arm)S.lastSeen=now;
+  S.fpsN++;if(now-S.fpsT>1000){S.fps=S.fpsN*1000/(now-S.fpsT);S.fpsN=0;S.fpsT=now;}
+}
+function mkHand(lm,wl,label,score,now,a){
+  var prev=null,i;
+  for(i=0;i<S.hands.length;i++)if(S.hands[i].label===label){prev=S.hands[i];break;}
+  var h={label:label,score:score,t:now,pts:smoothPts(prev&&prev.pts,lm,a),wl:smoothPts(prev&&prev.wl,wl||lm,a),vel:{}};
+  TIPS.forEach(function(j){
+    var v={x:0,y:0};
+    if(prev){var dt=(now-prev.t)/1000;if(dt>0.001&&dt<.5){v.x=(h.pts[j].x-prev.pts[j].x)/dt;v.y=(h.pts[j].y-prev.pts[j].y)/dt;var pv=prev.vel[j]||{x:0,y:0};v.x=pv.x+(v.x-pv.x)*.4;v.y=pv.y+(v.y-pv.y)*.4;}else v=prev.vel[j]||v;}
+    h.vel[j]=v;
+  });
+  return h;
+}
+function mkArm(p,a){
+  var prev=S.arm;
+  return {pts:smoothPts(prev&&prev.pts,p.landmarks,a),wl:smoothPts(prev&&prev.wl,p.worldLandmarks||p.landmarks,a)};
+}
+
+/* ---------- dibujo ---------- */
+function layout(){
+  CW=Math.max(120,wrap.clientWidth);
+  var ratio=S.vh/S.vw||.75;
+  CH=Math.max(180,Math.round(Math.min(CW*ratio,window.innerHeight*.42)));
+  wrap.style.height=CH+'px';
+  stage.width=Math.round(CW*DPR);stage.height=Math.round(CH*DPR);
+  fitDock();
+}
+function label(t,x,y,col,sz){
+  ctx.font='700 '+(sz||12)+'px system-ui,sans-serif';ctx.lineWidth=3;ctx.strokeStyle='rgba(0,0,0,.75)';ctx.fillStyle=col||'#fff';
+  ctx.strokeText(t,x,y);ctx.fillText(t,x,y);
+}
+function arrow(x0,y0,x1,y1,col,w,head){
+  var dx=x1-x0,dy=y1-y0,L=Math.hypot(dx,dy);if(L<1)return;
+  var ux=dx/L,uy=dy/L,h=Math.min(head||8,L*.6);
+  ctx.strokeStyle=col;ctx.fillStyle=col;ctx.lineWidth=w;ctx.lineCap='round';
+  ctx.beginPath();ctx.moveTo(x0,y0);ctx.lineTo(x1-ux*h*.6,y1-uy*h*.6);ctx.stroke();
+  ctx.beginPath();ctx.moveTo(x1,y1);ctx.lineTo(x1-ux*h-uy*h*.5,y1-uy*h+ux*h*.5);ctx.lineTo(x1-ux*h+uy*h*.5,y1-uy*h-ux*h*.5);ctx.closePath();ctx.fill();
+}
+function render(){
+  ctx.setTransform(DPR,0,0,DPR,0,0);ctx.clearRect(0,0,CW,CH);ctx.fillStyle='#0c0c0c';ctx.fillRect(0,0,CW,CH);
+  var vw=S.vw,vh=S.vh,s=Math.min(CW/vw,CH/vh),dw=vw*s,dh=vh*s,dx=(CW-dw)/2,dy=(CH-dh)/2,mir=mirror();
+  if(vid.readyState>=2&&vid.videoWidth){
+    ctx.save();if(mir){ctx.translate(CW,0);ctx.scale(-1,1);}ctx.drawImage(vid,dx,dy,dw,dh);ctx.restore();
+  }else if(S.fake){ctx.fillStyle='#223';ctx.fillRect(dx,dy,dw,dh);}
+  function P(p){return {x:dx+(mir?1-p.x:p.x)*dw,y:dy+p.y*dh};}
+  var hands=S.freeze&&S.frozen?S.frozen.hands:S.hands,arm=S.freeze&&S.frozen?S.frozen.arm:S.arm;
+  // brazo
+  if(arm&&CFG.arm){
+    var L=arm.pts,vis=function(i){return (L[i].visibility==null||L[i].visibility>.5);};
+    var segs=[[11,12],[11,13],[13,15],[12,14],[14,16]];
+    segs.forEach(function(sg){if(!vis(sg[0])||!vis(sg[1]))return;var a=P(L[sg[0]]),b=P(L[sg[1]]);
+      if(CFG.bones){ctx.strokeStyle=ARMC;ctx.lineWidth=4;ctx.lineCap='round';ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);ctx.stroke();}
+      if(CFG.arrows&&!(sg[0]===11&&sg[1]===12)){arrow(a.x,a.y,b.x,b.y,'#fff',2,9);}
+    });
+    if(CFG.pts)[11,12,13,14,15,16].forEach(function(i){if(!vis(i))return;var p=P(L[i]);ctx.fillStyle=ARMC;ctx.strokeStyle='#fff';ctx.lineWidth=2;ctx.beginPath();ctx.arc(p.x,p.y,5.5,0,6.2832);ctx.fill();ctx.stroke();});
+    if(CFG.ang)['elL','elR'].forEach(function(k){var o=ARM_SIDES[k];if(!vis(o.s)||!vis(o.e)||!vis(o.w)||!arm.wl)return;var g=angle3(arm.wl[o.s],arm.wl[o.e],arm.wl[o.w]);var p=P(L[o.e]);label(Math.round(g.deg)+'°',p.x+8,p.y-8,'#d9c2ff',13);});
+    if(CFG.num)[11,12,13,14,15,16].forEach(function(i){if(!vis(i))return;var p=P(L[i]);label(String(i),p.x+6,p.y+14,'#d9c2ff',11);});
+  }
+  // manos
+  hands.forEach(function(h,hi){
+    var pts=h.pts.map(P),i,f;
+    if(CFG.bones){
+      ctx.lineCap='round';
+      PALM.forEach(function(b){ctx.strokeStyle='rgba(255,255,255,.75)';ctx.lineWidth=2.5;ctx.beginPath();ctx.moveTo(pts[b[0]].x,pts[b[0]].y);ctx.lineTo(pts[b[1]].x,pts[b[1]].y);ctx.stroke();});
+      BONES.forEach(function(b){ctx.strokeStyle=FCOL[b[2]];ctx.lineWidth=4;ctx.beginPath();ctx.moveTo(pts[b[0]].x,pts[b[0]].y);ctx.lineTo(pts[b[1]].x,pts[b[1]].y);ctx.stroke();});
+    }
+    if(CFG.arrows)BONES.forEach(function(b){arrow(pts[b[0]].x,pts[b[0]].y,pts[b[1]].x,pts[b[1]].y,'rgba(255,255,255,.92)',1.4,7);});
+    if(CFG.pts)for(i=0;i<21;i++){ctx.fillStyle=ptColor(i);ctx.strokeStyle='#fff';ctx.lineWidth=1.5;ctx.beginPath();ctx.arc(pts[i].x,pts[i].y,TIPS.indexOf(i)>0?5:3.6,0,6.2832);ctx.fill();ctx.stroke();}
+    if(CFG.num)for(i=0;i<21;i++)label(String(i),pts[i].x+5,pts[i].y-5,'#fff',10);
+    if(CFG.vel){
+      TIPS.forEach(function(j){var v=h.vel[j];if(!v)return;var vx=(mir?-1:1)*v.x*CFG.velScale*dw*.2,vy=v.y*CFG.velScale*dh*.2,len=Math.hypot(vx,vy);
+        if(len<8)return;var m=Math.min(1,90/len);arrow(pts[j].x,pts[j].y,pts[j].x+vx*m,pts[j].y+vy*m,'#ff4d4d',3,10);});
+    }
+    if(CFG.ang)FINGERS.forEach(function(fi){var g=fingerAngle(h,fi),p=pts[fi.v];label(Math.round(g.deg)+'°',p.x+6,p.y-6,fi.col,12);});
+    // resaltado del dedo elegido
+    f=FINGERS.filter(function(x){return x.k===S.sel;})[0];
+    if(f&&hi===Math.min(S.handSel,hands.length-1)){
+      var a3=pts[f.v-1],b3=pts[f.v],c3=pts[f.v+1];
+      ctx.strokeStyle='#fff';ctx.lineWidth=2.5;ctx.setLineDash([5,4]);ctx.beginPath();ctx.moveTo(b3.x,b3.y);ctx.lineTo(a3.x,a3.y);ctx.moveTo(b3.x,b3.y);ctx.lineTo(c3.x,c3.y);ctx.stroke();ctx.setLineDash([]);
+      ctx.strokeStyle='#fff';ctx.lineWidth=3;ctx.beginPath();ctx.arc(b3.x,b3.y,10,0,6.2832);ctx.stroke();
+      label('θ='+Math.round(fingerAngle(h,f).deg)+'°',b3.x+12,b3.y+16,'#fff',14);
+    }
+    var lab=h.label==='Left'?'Izq.':(h.label==='Right'?'Der.':'?');if(CFG.flip)lab=lab==='Izq.'?'Der.':(lab==='Der.'?'Izq.':lab);
+    label('Mano '+(hi+1)+' · '+lab,pts[0].x-20,pts[0].y+22,'#fff',12);
+  });
+  // resaltado del codo
+  var sel=ARM_SIDES[S.sel];
+  if(sel&&arm){var A=P(arm.pts[sel.s]),B=P(arm.pts[sel.e]),C=P(arm.pts[sel.w]);
+    ctx.strokeStyle='#fff';ctx.lineWidth=2.5;ctx.setLineDash([5,4]);ctx.beginPath();ctx.moveTo(B.x,B.y);ctx.lineTo(A.x,A.y);ctx.moveTo(B.x,B.y);ctx.lineTo(C.x,C.y);ctx.stroke();ctx.setLineDash([]);
+    ctx.beginPath();ctx.arc(B.x,B.y,11,0,6.2832);ctx.stroke();
+    if(arm.wl)label('θ='+Math.round(angle3(arm.wl[sel.s],arm.wl[sel.e],arm.wl[sel.w]).deg)+'°',B.x+12,B.y+18,'#fff',14);
+  }
+}
+
+/* ---------- bucle ---------- */
+function loop(){
+  S.raf=requestAnimationFrame(loop);
+  if(!S.running)return;
+  if(document.hidden)return;
+  var now=performance.now();
+  if(vid.readyState>=2&&vid.videoWidth){
+    if(vid.videoWidth!==S.vw||vid.videoHeight!==S.vh){S.vw=vid.videoWidth;S.vh=vid.videoHeight;layout();}
+    if(S.fake)detect(now);
+    else if(vid.currentTime!==S.lastT){S.lastT=vid.currentTime;detect(now);}
+  }else if(S.fake)detect(now);
+  render();
+  if(now-S.uiT>220){S.uiT=now;updateLive();}
+}
+
+/* ---------- panel «Lo que ve la red» y cálculo ---------- */
+function fmt(v,d){return (v<0?'−':'')+Math.abs(v).toFixed(d==null?1:d);}
+function cur(){return S.freeze&&S.frozen?S.frozen:{hands:S.hands,arm:S.arm};}
+function updateLive(){
+  var c=cur(),h=c.hands[Math.min(S.handSel,c.hands.length-1)];
+  var armTxt=c.arm?'sí':'no';
+  $('stats').innerHTML='Manos: <b>'+c.hands.length+'</b> · Brazo: <b>'+armTxt+'</b> · Cuadros/s: <b>'+S.fps.toFixed(0)+'</b>'+(S.msHand?' · Mano: <b>'+S.msHand.toFixed(0)+' ms</b>':'')+(S.msPose?' · Brazo: <b>'+S.msPose.toFixed(0)+' ms</b>':'');
+  $('dockSt').innerHTML=S.running?((mirror()?'frontal':'trasera')+' · <b>'+S.fps.toFixed(0)+'</b> fps<br>manos <b>'+c.hands.length+'</b> · brazo <b>'+armTxt+'</b>'):(S.starting?'Cargando…':'Cámara apagada<br>'+(mirror()?'frontal':'trasera'));
+  var html='';
+  FINGERS.forEach(function(f){
+    var g=h?fingerAngle(h,f):null,fx=g?clamp(180-g.deg,0,180):0;
+    html+='<div class="fb"><span>'+f.n+'</span><span class="tr"><i style="width:'+(fx/180*100).toFixed(0)+'%;background:'+f.col+'"></i></span><span class="v">'+(g?Math.round(fx)+'°':'—')+'</span></div>';
+  });
+  $('fbars').innerHTML=html;
+  var btn=$('btnHand');btn.textContent='Mano: '+(Math.min(S.handSel,Math.max(0,c.hands.length-1))+1)+(c.hands.length>1?' de '+c.hands.length:'');
+  if($('c2').open&&performance.now()-S.calcT>240){S.calcT=performance.now();renderCalc(c,h);}
+}
+function V3(v,k){return '('+fmt(v[0]*k)+', '+fmt(v[1]*k)+', '+fmt(v[2]*k)+')';}
+function calcBlock(title,names,A,B,Cc,extra){
+  var g=angle3(A,B,Cc),k=100,u=g.u,v=g.v;
+  var cm=function(p){return '('+fmt(p.x*k)+', '+fmt(p.y*k)+', '+fmt(p.z*k)+')';};
+  return '<div class="step"><span class="k">① Tres puntos (cm, del modelo 3D)</span><div class="eq">A = '+names[0]+' = '+cm(A)+'<br>B = '+names[1]+' = '+cm(B)+'<br>C = '+names[2]+' = '+cm(Cc)+'</div></div>'+
+   '<div class="step"><span class="k">② Dos vectores desde B</span><div class="eq">u = A − B = '+V3(u,k)+'<br>v = C − B = '+V3(v,k)+'</div></div>'+
+   '<div class="step"><span class="k">③ Producto punto y largos</span><div class="eq">u·v = ux·vx + uy·vy + uz·vz<br>= ('+fmt(u[0]*k)+')('+fmt(v[0]*k)+') + ('+fmt(u[1]*k)+')('+fmt(v[1]*k)+') + ('+fmt(u[2]*k)+')('+fmt(v[2]*k)+') = <b>'+fmt(g.dot*k*k,0)+'</b><br>|u| = √(ux²+uy²+uz²) = <b>'+fmt(g.nu*k)+' cm</b><br>|v| = <b>'+fmt(g.nv*k)+' cm</b></div></div>'+
+   '<div class="step"><span class="k">④ Ángulo</span><div class="eq">cos θ = u·v / (|u|·|v|) = <b>'+fmt(g.cos,3)+'</b><br>θ = arccos('+fmt(g.cos,3)+') = <b>'+fmt(g.deg)+'°</b><br>flexión = 180° − θ = <b>'+fmt(180-g.deg)+'°</b></div></div>'+
+   '<div class="step"><span class="k">⑤ Cómo leerlo</span><div class="eq" style="font-family:inherit">θ = 180° significa recto; 90° es una «L»; cerca de 0° es muy doblado. '+title+'</div></div>'+(extra||'');
+}
+function renderCalc(c,h){
+  var el=$('calc'),f=FINGERS.filter(function(x){return x.k===S.sel;})[0],i;
+  var chips=document.querySelectorAll('#selChips .chip');for(i=0;i<chips.length;i++)chips[i].setAttribute('aria-pressed',chips[i].dataset.s===S.sel?'true':'false');
+  if(f){
+    if(!h){el.innerHTML='<span class="note">No veo ninguna mano. Muéstrala a la cámara.</span>';return;}
+    var vv=h.vel[4*(FINGERS.indexOf(f)+1)];
+    var extra='';
+    if(vv){var sp=Math.hypot(vv.x,vv.y);extra='<div class="step"><span class="k">⑥ Vector velocidad de la punta</span><div class="eq">v = (posición ahora − posición antes) / Δt<br>v = ('+fmt(vv.x,2)+', '+fmt(vv.y,2)+') anchos de pantalla por segundo<br>rapidez = √(vx²+vy²) = <b>'+fmt(sp,2)+'</b></div></div>';}
+    el.innerHTML='<div class="note" style="margin:0 0 6px"><b>'+f.n+'</b> · mano '+(Math.min(S.handSel,c.hands.length-1)+1)+' ('+h.label+')</div>'+
+      calcBlock('Aquí B es la articulación del medio del dedo.',[f.names[0]+' ('+(f.v-1)+')',f.names[1]+' ('+f.v+')',f.names[2]+' ('+(f.v+1)+')'],h.wl[f.v-1],h.wl[f.v],h.wl[f.v+1],extra);
+  }else{
+    var o=ARM_SIDES[S.sel];
+    if(!c.arm||!c.arm.wl){el.innerHTML='<span class="note">No veo el brazo. Aléjate un poco para que se vean hombro, codo y muñeca.</span>';return;}
+    el.innerHTML='<div class="note" style="margin:0 0 6px"><b>'+o.n+'</b> (de la persona)</div>'+
+      calcBlock('Aquí B es el codo: u va al hombro y v a la muñeca.',['hombro ('+o.s+')','codo ('+o.e+')','muñeca ('+o.w+')'],c.arm.wl[o.s],c.arm.wl[o.e],c.arm.wl[o.w],'');
+  }
+}
+
+/* ---------- interfaz ---------- */
+function setMsg(t){var e=$('statusl');e.className='statusl';e.textContent=t;}
+function setErr(t){var e=$('statusl');if(t){e.className='statusl err';e.textContent=t;}}
+function fitDock(){document.querySelector('main').style.paddingBottom=($('dock').offsetHeight+18)+'px';}
+function ui(){
+  var b=$('btnGo');b.textContent=S.running?'⏹ Detener':(S.starting?'Cargando…':'▶ Iniciar');b.className=S.running?'btn stop':'btn';b.disabled=S.starting;
+  $('btnFlip').title=mirror()?'Ahora: cámara frontal (toca para la trasera)':'Ahora: cámara trasera (toca para la frontal)';
+  $('btnFreeze').textContent=S.freeze?'▶ Seguir en vivo':'⏸ Congelar cálculo';
+  fitDock();
+  var i;TOG.forEach(function(t){var e=$('tg_'+t[0]);if(e)e.setAttribute('aria-pressed',CFG[t[0]]?'true':'false');});
+  SPEC.forEach(function(sp){$('cf_'+sp.k).value=CFG[sp.k];$('cfo_'+sp.k).textContent=sp.fmt(CFG[sp.k]);});
+}
+(function(){
+  var sh=$('sheet'),html='<h3>Qué detectar y dibujar</h3><div class="chips">';
+  TOG.forEach(function(t){html+='<button class="chip" type="button" id="tg_'+t[0]+'" aria-pressed="false">'+t[1]+'</button>';});
+  html+='</div><h3>Parámetros</h3>';
+  SPEC.forEach(function(sp){html+='<div class="srow"><label for="cf_'+sp.k+'">'+sp.label+'<small>'+sp.hint+'</small></label><input id="cf_'+sp.k+'" type="range" min="'+sp.min+'" max="'+sp.max+'" step="'+sp.step+'"><output id="cfo_'+sp.k+'"></output></div>';});
+  html+='<div class="btns" style="margin:6px 0 2px"><button class="btn alt sm" id="btnDef" type="button">Valores recomendados</button><button class="btn alt sm" id="btnClose" type="button">Cerrar</button></div>';
+  sh.innerHTML=html;
+})();
+TOG.forEach(function(t){$('tg_'+t[0]).addEventListener('click',async function(){
+  CFG[t[0]]=!CFG[t[0]];saveCfg();
+  if(S.running&&!S.fake&&(t[0]==='hand'||t[0]==='arm'||t[0]==='gpu')){
+    if(t[0]==='gpu'){try{if(S.hand){S.hand.close();S.hand=null;}if(S.pose){S.pose.close();S.pose=null;}await ensureModels();}catch(e){setErr('No pude recargar el modelo.');}}
+    else{try{await ensureModels();}catch(e){setErr('No pude cargar ese modelo: '+e.message);}}
+  }
+  ui();
+});});
+SPEC.forEach(function(sp){var inp=$('cf_'+sp.k);
+  inp.addEventListener('input',function(){CFG[sp.k]=parseFloat(inp.value);$('cfo_'+sp.k).textContent=sp.fmt(CFG[sp.k]);saveCfg();
+    if(sp.live&&S.hand)S.hand.setOptions(handOpts());
+    if(sp.live&&S.pose)S.pose.setOptions(poseOpts());});
+  if(sp.restartCam)inp.addEventListener('change',function(){if(S.running){openCam().catch(function(e){stop(camError(e));});}});
+});
+$('btnDef').addEventListener('click',function(){for(var k in DEF)if(k!=='cam')CFG[k]=DEF[k];saveCfg();if(S.hand)S.hand.setOptions(handOpts());if(S.pose)S.pose.setOptions(poseOpts());ui();});
+function toggleSheet(force){var sh=$('sheet'),open=force==null?sh.hidden:force;sh.hidden=!open;$('btnCfg').setAttribute('aria-expanded',open?'true':'false');$('btnCfg').className=open?'btn':'btn alt';fitDock();}
+$('btnCfg').addEventListener('click',function(){toggleSheet();});
+$('btnClose').addEventListener('click',function(){toggleSheet(false);});
+$('btnGo').addEventListener('click',function(){S.running?stop():start();});
+$('btnFlip').addEventListener('click',flipCam);
+document.querySelectorAll('#selChips .chip').forEach(function(b){b.addEventListener('click',function(){S.sel=b.dataset.s;S.calcT=0;updateLive();});});
+$('btnHand').addEventListener('click',function(){var n=Math.max(1,cur().hands.length);S.handSel=(S.handSel+1)%n;S.calcT=0;updateLive();});
+$('btnFreeze').addEventListener('click',function(){S.freeze=!S.freeze;S.frozen=S.freeze?{hands:S.hands.slice(),arm:S.arm}:null;S.calcT=0;ui();updateLive();});
+document.addEventListener('visibilitychange',function(){if(document.hidden&&S.running)setMsg('En segundo plano la cámara se pausa.');});
+window.addEventListener('resize',layout);
+
+window.__cam={S:S,CFG:CFG,angle3:angle3,start:start,stop:stop,flip:flipCam,layout:layout,render:render,updateLive:updateLive,renderCalc:renderCalc};
+layout();ui();updateLive();
+})();
+
+</script>
+</body>
+</html>
