@@ -209,8 +209,8 @@ main{padding-bottom:90px}
 </head>
 <body>
 
-<header class="hd"><h1>Dibujar en el aire</h1>
-  <p class="lead">Escribe y dibuja moviendo la mano frente a la cámara. Una CNN encuentra los puntos de tu mano; la punta de tus dedos es el lápiz.</p></header>
+<header class="hd"><h1>Dibujar en el aire · 2D y 3D</h1>
+  <p class="lead">Dibuja moviendo la mano frente a la cámara, en plano o en tres dimensiones. Puedes enseñarle tus propios gestos y elegir qué hace cada uno.</p></header>
 <div class="top"><div class="in">
   <div class="stagewrap" id="stageWrap">
     <canvas id="stage" aria-label="Cámara con tu dibujo en el aire"></canvas>
@@ -218,15 +218,20 @@ main{padding-bottom:90px}
     <div class="empty" id="empty">Pulsa ▶ Cámara y permite la cámara.<br><small>La primera vez descarga el modelo de la mano (unos pocos MB).</small></div>
   </div>
   <div class="statusl" id="statusl"></div>
-  <nav class="nav" aria-label="Secciones"><a href="#cDraw">1 Dibujo</a><a href="#cPen">2 Lápiz</a><a href="#cCalc">3 Cálculo</a><a href="#cHelp">Ayuda</a></nav>
+  <nav class="nav" aria-label="Secciones"><a href="#cDraw">1 Dibujo</a><a href="#cPen">2 Lápiz</a><a href="#cGest">3 Gestos</a><a href="#cTrain">4 Entrenar</a><a href="#cCalc">5 Cálculo</a><a href="#cHelp">Ayuda</a></nav>
 </div></div>
 
 <main>
   <details class="card" id="cDraw" open>
     <summary><h2>1 · Dibujo</h2></summary>
     <p class="note" style="margin-top:0" id="howto"></p>
+    <div class="chips"><span class="lbl">Espacio</span><button class="chip" type="button" data-dim="2d">2D (plano)</button><button class="chip" type="button" data-dim="3d">3D</button></div>
     <div class="chips" id="colors" aria-label="Color del lápiz"></div>
-    <div class="chips"><span class="lbl">Fondo</span><button class="chip" type="button" data-bg="cam">Cámara</button><button class="chip" type="button" data-bg="white">Blanco</button><button class="chip" type="button" data-bg="black">Negro</button></div>
+    <div class="chips"><span class="lbl">Fondo</span><button class="chip" type="button" data-bg="cam">Cámara</button><button class="chip" type="button" data-bg="white">Blanco</button><button class="chip" type="button" data-bg="black">Negro</button><button class="chip" type="button" data-bg="grid">Cuadrícula</button></div>
+    <div id="row3d">
+      <div class="chips"><button class="btn alt sm" id="btnFront" type="button">⟲ Vista frontal</button><button class="btn alt sm" id="btnSpin" type="button">Auto‑giro: no</button><button class="btn alt sm" id="btnObj" type="button">Exportar .obj</button></div>
+      <p class="note" id="note3d" style="margin-top:2px"></p>
+    </div>
     <div class="btns"><button class="btn alt" id="btnUndo" type="button">↶ Deshacer</button><button class="btn alt" id="btnClear" type="button">🗑 Borrar todo</button><button class="btn" id="btnSave" type="button">💾 Guardar imagen</button></div>
     <p class="note">También puedes elegir color, deshacer o borrar sin tocar el celular: lleva el lápiz a la barra de arriba del recuadro y espera un instante sobre el botón.</p>
   </details>
@@ -238,19 +243,41 @@ main{padding-bottom:90px}
     <p class="note" id="pinchNote"></p>
   </details>
 
+  <details class="card" id="cGest" open>
+    <summary><h2>3 · Gestos y acciones</h2></summary>
+    <p class="note" style="margin-top:0">Pulsa «● Grabar» y haz el gesto moviendo un poco la mano (de frente, de lado, más cerca y más lejos). Después elige qué hace. Graba cada gesto 2 o 3 veces y también «Mover» (mano relajada).</p>
+    <div id="gList"></div>
+    <div class="btns"><button class="btn alt" id="btnAddG" type="button">＋ Añadir gesto</button></div>
+    <p class="note">Sugerencias para añadir de un toque:</p>
+    <div class="chips" id="presets"></div>
+    <p class="note">Para dibujar con un gesto tuyo: en ⚙ elige «Lápiz: gesto entrenado» y dale la acción «Lápiz abajo» a «Dibujar».</p>
+  </details>
+
+  <details class="card" id="cTrain" open>
+    <summary><h2>4 · Entrenar la red</h2></summary>
+    <div class="btns" style="margin-top:0"><button class="btn" id="btnTrain" type="button">🧠 Entrenar</button><button class="btn alt sm" id="btnExport" type="button">Exportar red (JSON)</button><button class="btn alt sm" id="btnReset" type="button">↻ Reiniciar red</button></div>
+    <div class="stats" id="tStats"></div>
+    <canvas id="curves" style="height:150px;touch-action:pan-y"></canvas>
+    <div class="legend"><span><i class="sw" style="border-color:var(--c0)"></i>error (pérdida)</span><span><i class="sw" style="border-color:var(--c1)"></i>precisión entrenamiento</span><span><i class="sw d" style="border-color:var(--c1)"></i>precisión prueba</span></div>
+    <h3>Matriz de confusión (datos de prueba)</h3>
+    <div class="tablewrap" id="cmWrap"><p class="note" style="margin:8px">Aún no hay resultados.</p></div>
+    <p class="note" id="cmNote"></p>
+  </details>
+
   <details class="card" id="cCalc">
-    <summary><h2>3 · Cálculo paso a paso</h2></summary>
-    <p class="note" style="margin-top:0">Con la mano frente a la cámara, aquí ves cómo se calcula cada punto del trazo.</p>
+    <summary><h2>5 · Cálculo paso a paso</h2></summary>
+    <p class="note" style="margin-top:0">Con la mano frente a la cámara, aquí ves cómo se calcula cada punto del trazo (y de la profundidad en 3D).</p>
     <div class="calc" id="calc"><span class="note">Inicia la cámara y muestra la mano.</span></div>
   </details>
 
   <details class="card" id="cHelp">
     <summary><h2>Cómo funciona</h2></summary>
-    <div class="step"><span class="k">① La cámara da 21 puntos</span><div class="eq" style="font-family:inherit">La CNN de MediaPipe (ya entrenada) encuentra los 21 puntos de tu mano.</div></div>
-    <div class="step"><span class="k">② ¿Lápiz abajo o arriba?</span><div class="eq" style="font-family:inherit">Con «pinza», se mide qué tan juntos están el pulgar y el índice, dividido entre el tamaño de la mano (así no importa la distancia a la cámara). Hay dos umbrales distintos, uno para bajar y otro para subir, para que no parpadee.</div></div>
-    <div class="step"><span class="k">③ Quitar el temblor</span><div class="eq" style="font-family:inherit">Los puntos de la cámara tiemblan un poquito. Se suaviza con un filtro que suaviza mucho cuando mueves lento (el temblor) y casi nada cuando mueves rápido (para no atrasarse).</div></div>
-    <div class="step"><span class="k">④ Del punto al trazo</span><div class="eq" style="font-family:inherit">Con el lápiz abajo, cada punto suavizado se agrega al trazo y se une con curvas. Los trazos se guardan relativos al recuadro, no a los píxeles.</div></div>
-    <p class="note">Un «índice estirado» también puede ser el lápiz (en ⚙ cambia el modo). El dibujo no se guarda al cerrar la página: usa «Guardar imagen» antes.</p>
+    <div class="step"><span class="k">① La cámara da 21 puntos</span><div class="eq" style="font-family:inherit">La CNN de MediaPipe (ya entrenada) encuentra los 21 puntos de tu mano, y estima su forma en 3D.</div></div>
+    <div class="step"><span class="k">② ¿Lápiz abajo o arriba?</span><div class="eq" style="font-family:inherit">Con «pinza» se mide qué tan juntos están pulgar e índice (÷ tamaño de la mano), con dos umbrales para que no parpadee. Con «gesto entrenado», una red pequeña que tú entrenas decide si tu mano está en el gesto «Dibujar».</div></div>
+    <div class="step"><span class="k">③ Quitar el temblor</span><div class="eq" style="font-family:inherit">Un filtro suaviza mucho cuando mueves lento (el temblor) y casi nada cuando mueves rápido, para no atrasarse.</div></div>
+    <div class="step"><span class="k">④ La tercera dimensión</span><div class="eq" style="font-family:inherit">Una cámara no mide distancia, pero tu mano se ve más grande cuanto más cerca está. Con el tamaño real de la palma (que estima el modelo) y el tamaño que ocupa en la imagen se calcula la profundidad: Z = f · tamaño real ÷ tamaño en la imagen. Con X, Y y Z el trazo queda en el espacio y puedes girarlo. Es aproximado: mantén la mano de frente y mueve adelante/atrás unos 10–15 cm.</div></div>
+    <div class="step"><span class="k">⑤ Gestos con acciones</span><div class="eq" style="font-family:inherit">60 números de la forma de tu mano → capa oculta → una salida por gesto. Cuando un gesto se mantiene seguro un instante, ejecuta su acción (cambiar color, deshacer, girar la vista…).</div></div>
+    <p class="note">En 3D, arrastra con el dedo sobre el recuadro para girar la vista; con dos dedos haces zoom. El dibujo no se guarda al cerrar la página: usa «Guardar imagen» o «Exportar .obj» (líneas 3D para Blender o MeshLab). Los gestos y la red sí quedan guardados en este celular.</p>
   </details>
 </main>
 
@@ -259,6 +286,7 @@ main{padding-bottom:90px}
   <div class="in">
     <button class="btn" id="btnGo" type="button">▶ Cámara</button>
     <button class="btn alt" id="btnFlip" type="button" aria-label="Cambiar de cámara" title="Cambiar de cámara">🔄</button>
+    <button class="btn alt" id="btnDim" type="button" aria-label="Cambiar entre 2D y 3D">2D</button>
     <button class="btn alt" id="btnUndo2" type="button" aria-label="Deshacer">↶</button>
     <div class="st" id="dockSt"></div>
     <button class="btn alt" id="btnCfg" type="button" aria-expanded="false" aria-controls="sheet" aria-label="Ajustes y parámetros" title="Ajustes">⚙</button>
@@ -267,41 +295,131 @@ main{padding-bottom:90px}
 <script>
 (function(){
 'use strict';
+/*CORE-START*/
+/* ===== Núcleo: características de la mano + red densa (60 → H → K) ===== */
+function mulberry(a){return function(){a|=0;a=a+0x6D2B79F5|0;var t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
+var NIN=60;
+/* wl: 21 puntos {x,y,z} en metros (modelo 3D). Devuelve 60 números: sin posición (muñeca = origen) y sin tamaño. */
+function featurize(wl,label){
+  var o=wl[0],s=Math.hypot(wl[9].x-o.x,wl[9].y-o.y,wl[9].z-o.z);
+  if(!(s>1e-6))return null;
+  var f=new Float32Array(NIN),sg=label==='Left'?-1:1,i;
+  for(i=1;i<21;i++){f[(i-1)*3]=sg*(wl[i].x-o.x)/s;f[(i-1)*3+1]=(wl[i].y-o.y)/s;f[(i-1)*3+2]=(wl[i].z-o.z)/s;}
+  return f;
+}
+/* giro 3D aleatorio (grados) y cambio de escala para fabricar variaciones de un mismo gesto */
+function augment(f,maxDeg,rnd){
+  var g=new Float32Array(NIN),r=Math.PI/180,k,i;
+  var ax=(rnd()*2-1)*maxDeg*.5*r,ay=(rnd()*2-1)*maxDeg*.5*r,az=(rnd()*2-1)*maxDeg*r,sc=1+(rnd()*2-1)*.06;
+  var cx=Math.cos(ax),sx=Math.sin(ax),cy=Math.cos(ay),sy=Math.sin(ay),cz=Math.cos(az),sz=Math.sin(az);
+  for(i=0;i<20;i++){
+    var x=f[i*3],y=f[i*3+1],z=f[i*3+2],t;
+    t=y*cx-z*sx;z=y*sx+z*cx;y=t;
+    t=x*cy+z*sy;z=-x*sy+z*cy;x=t;
+    t=x*cz-y*sz;y=x*sz+y*cz;x=t;
+    g[i*3]=x*sc+(rnd()-.5)*.02;g[i*3+1]=y*sc+(rnd()-.5)*.02;g[i*3+2]=z*sc+(rnd()-.5)*.02;
+  }
+  return g;
+}
+function makeNet(nin,nh,nk,seed){
+  var rnd=mulberry(seed||1),n={nin:nin,nh:nh,nk:nk,t:0};
+  function gauss(){var u=1-rnd(),v=rnd();return Math.sqrt(-2*Math.log(u))*Math.cos(6.2832*v);}
+  n.W1=new Float64Array(nh*nin);n.b1=new Float64Array(nh);n.W2=new Float64Array(nk*nh);n.b2=new Float64Array(nk);
+  var i,s1=Math.sqrt(2/nin),s2=Math.sqrt(1/nh);
+  for(i=0;i<n.W1.length;i++)n.W1[i]=gauss()*s1;
+  for(i=0;i<n.W2.length;i++)n.W2[i]=gauss()*s2;
+  n.P=[n.W1,n.b1,n.W2,n.b2];n.M=n.P.map(function(p){return new Float64Array(p.length);});n.Vv=n.P.map(function(p){return new Float64Array(p.length);});
+  return n;
+}
+function forward(n,x){
+  var nh=n.nh,nin=n.nin,nk=n.nk,z1=new Float64Array(nh),a1=new Float64Array(nh),z2=new Float64Array(nk),p=new Float64Array(nk),i,j,s;
+  for(i=0;i<nh;i++){s=n.b1[i];for(j=0;j<nin;j++)s+=n.W1[i*nin+j]*x[j];z1[i]=s;a1[i]=s>0?s:0;}
+  var mx=-1e30;
+  for(i=0;i<nk;i++){s=n.b2[i];for(j=0;j<nh;j++)s+=n.W2[i*nh+j]*a1[j];z2[i]=s;if(s>mx)mx=s;}
+  var sum=0;for(i=0;i<nk;i++){p[i]=Math.exp(z2[i]-mx);sum+=p[i];}
+  for(i=0;i<nk;i++)p[i]/=sum;
+  return {z1:z1,a1:a1,z2:z2,p:p};
+}
+/* gradientes promedio de un lote (entropía cruzada) */
+function grads(n,X,Y,idx){
+  var nh=n.nh,nin=n.nin,nk=n.nk,G=n.P.map(function(p){return new Float64Array(p.length);}),loss=0,b,i,j,k;
+  for(b=0;b<idx.length;b++){
+    var x=X[idx[b]],y=Y[idx[b]],f=forward(n,x),dz2=new Float64Array(nk),da1=new Float64Array(nh);
+    loss-=Math.log(Math.max(f.p[y],1e-12));
+    for(k=0;k<nk;k++)dz2[k]=f.p[k]-(k===y?1:0);
+    for(k=0;k<nk;k++){G[3][k]+=dz2[k];for(j=0;j<nh;j++){G[2][k*nh+j]+=dz2[k]*f.a1[j];da1[j]+=n.W2[k*nh+j]*dz2[k];}}
+    for(i=0;i<nh;i++){if(f.z1[i]<=0)continue;var d=da1[i];G[1][i]+=d;for(j=0;j<nin;j++)G[0][i*nin+j]+=d*x[j];}
+  }
+  var m=idx.length;G.forEach(function(g){for(var q=0;q<g.length;q++)g[q]/=m;});
+  return {G:G,loss:loss/m};
+}
+function adam(n,G,lr){
+  n.t++;var b1=.9,b2=.999,c1=1-Math.pow(b1,n.t),c2=1-Math.pow(b2,n.t),pi,q;
+  for(pi=0;pi<4;pi++){var P=n.P[pi],M=n.M[pi],V=n.Vv[pi],g=G[pi];
+    for(q=0;q<P.length;q++){M[q]=b1*M[q]+(1-b1)*g[q];V[q]=b2*V[q]+(1-b2)*g[q]*g[q];P[q]-=lr*(M[q]/c1)/(Math.sqrt(V[q]/c2)+1e-8);}}
+}
+function nParams(nin,nh,nk){return nh*nin+nh+nk*nh+nk;}
+/*CORE-END*/
+
 function $(id){return document.getElementById(id);}
 function clamp(v,a,b){return v<a?a:(v>b?b:v);}
+function esc(s){return String(s).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];});}
 var Q=new URLSearchParams(location.search);
 var LIBS=Q.get('lib')?[Q.get('lib')]:['https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.2.3','https://unpkg.com/@mediapipe/tasks-vision@1.2.3'];
 var HAND_URL=Q.get('hand')||'https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task';
 var COLS=['#e5484d','#257de0','#2fb344','#f2a600','#a678f0','ink'];
-var BARH=48;                  /* alto de la barra de botones sobre el recuadro (px) */
-var BTN=[{k:'c0'},{k:'c1'},{k:'c2'},{k:'c3'},{k:'c4'},{k:'c5'},{k:'undo'},{k:'clear'}];
+var GC=['#257de0','#f47230','#00b894','#f2a600','#ee7fac','#a678f0','#8d99a6','#2fb344'];
+var BARH=48;
+var BTN=['c0','c1','c2','c3','c4','c5','undo','clear'];
 var BONES=[[0,1],[1,2],[2,3],[3,4],[0,5],[5,6],[6,7],[7,8],[9,10],[10,11],[11,12],[13,14],[14,15],[15,16],[17,18],[18,19],[19,20],[5,9],[9,13],[13,17],[0,17]];
+var ZREF=.45;
 
 /* ---------- ajustes ---------- */
-var DEF={mode:'pinza',smooth:.6,width:6,pinch:.28,conf:.5,res:480,cam:'user',skel:true,bar:true,gpu:true,bg:'cam',color:0};
+var DEF={dim:'2d',pen:'pinza',smooth:.6,width:6,pinch:.28,hfov:65,zgain:1.5,thr:.8,hold:400,cool:400,penHold:60,aug:20,nh:24,lr:.01,epochs:60,batch:32,recDur:6,count:3,conf:.5,res:480,cam:'user',skel:true,bar:true,gpu:true,spin:false,bg:'cam',color:0};
 var CFG={};(function(){var k,sv={};try{sv=JSON.parse(localStorage.getItem('aire.cfg')||'{}');}catch(e){}for(k in DEF)CFG[k]=(k in sv)?sv[k]:DEF[k];})();
 function saveCfg(){try{localStorage.setItem('aire.cfg',JSON.stringify(CFG));}catch(e){}}
-var MODES=[['pinza','Lápiz: pinza (pulgar + índice juntos)'],['indice','Lápiz: índice estirado, otros dedos doblados']];
+var MODES=[['pinza','Lápiz: pinza (pulgar + índice)'],['indice','Lápiz: índice estirado'],['train','Lápiz: gesto entrenado']];
 var TOG=[['skel','Dibujar la mano'],['bar','Barra de botones en pantalla'],['gpu','Usar GPU']];
 var SPEC=[
  {k:'smooth',label:'Suavizado del trazo',hint:'Más = menos temblor, un poco más de retraso',min:0,max:1,step:.05,fmt:function(v){return Math.round(v*100)+' %';}},
  {k:'width',label:'Grosor del lápiz',hint:'Del trazo nuevo',min:2,max:16,step:1,fmt:function(v){return v+' px';}},
  {k:'pinch',label:'Sensibilidad de la pinza',hint:'Más = se activa con los dedos más separados',min:.15,max:.5,step:.01,fmt:function(v){return v.toFixed(2);}},
+ {k:'hfov',label:'Campo de visión de la cámara (3D)',hint:'Ángulo horizontal; afecta la escala de la profundidad',min:45,max:100,step:5,fmt:function(v){return v+'°';}},
+ {k:'zgain',label:'Profundidad × (3D)',hint:'Exagera lo que acercas o alejas la mano',min:.5,max:3,step:.25,fmt:function(v){return '×'+v;}},
+ {k:'thr',label:'Confianza mínima del gesto',hint:'Menos = más sensible',min:.5,max:.95,step:.05,fmt:function(v){return v.toFixed(2);}},
+ {k:'hold',label:'Tiempo para activar un gesto',hint:'Cuánto debes mantenerlo',min:100,max:1500,step:50,fmt:function(v){return v+' ms';}},
+ {k:'cool',label:'Tiempo para soltar',hint:'Antes de poder repetir',min:100,max:1500,step:50,fmt:function(v){return v+' ms';}},
+ {k:'penHold',label:'Retraso del lápiz entrenado',hint:'Menos = más reflejo, más falsos',min:0,max:300,step:20,fmt:function(v){return v+' ms';}},
+ {k:'nh',label:'Neuronas ocultas ↻',hint:'Más = red más grande',min:8,max:64,step:4,fmt:function(v){return v;}},
+ {k:'lr',label:'Velocidad de aprendizaje',hint:'Muy alta = inestable',min:.002,max:.05,step:.002,fmt:function(v){return v.toFixed(3);}},
+ {k:'epochs',label:'Épocas',hint:'Vueltas completas a los datos',min:20,max:200,step:10,fmt:function(v){return v;}},
+ {k:'batch',label:'Tamaño de lote',hint:'Ejemplos por paso',min:8,max:64,step:8,fmt:function(v){return v;}},
+ {k:'aug',label:'Giro aleatorio (aumento)',hint:'Variaciones al entrenar',min:0,max:60,step:5,fmt:function(v){return '±'+v+'°';}},
+ {k:'recDur',label:'Duración de la grabación',hint:'Segundos por grabación',min:3,max:12,step:1,fmt:function(v){return v+' s';}},
+ {k:'count',label:'Cuenta atrás',hint:'Para prepararte',min:0,max:5,step:1,fmt:function(v){return v+' s';}},
  {k:'conf',label:'Confianza al detectar la mano',hint:'Más alto = menos falsos',min:.3,max:.9,step:.05,fmt:function(v){return v.toFixed(2);},live:true},
  {k:'res',label:'Resolución de cámara ↻',hint:'Menor = más fluido',min:360,max:720,step:120,fmt:function(v){return v+'p';},restartCam:true}
 ];
+var ACTS=[['none','Ninguna'],['pen','Lápiz abajo (mientras lo mantengas)'],['color','Elegir un color'],['colornext','Siguiente color'],['undo','Deshacer'],['clear','Borrar todo (mantener 1.2 s)'],['save','Guardar imagen'],['bg','Cambiar fondo'],['dim','Cambiar entre 2D y 3D'],['thick','Grosor + / −'],['view','Girar la vista 3D con la mano']];
+var PRESETS=['Pulgar arriba','Palma abierta','Tres dedos','Rock','OK','Pistola'];
+var BGS=['cam','white','black','grid'];
 
 /* ---------- estado ---------- */
 var S={running:false,starting:false,mod:null,fs:null,hand:null,stream:null,raf:0,lastT:-1,fake:null,vw:640,vh:480,
-  hand_:null,lastHand:0,fps:0,fpsN:0,fpsT:0,uiT:0,calcT:0,
-  fx:null,fy:null,pt:null,down:false,cur:null,strokes:[],calc:null,
-  dwell:{k:null,t:0,done:false},flash:'',flashT:0,rect:{dx:0,dy:0,dw:300,dh:240}};
+  h:null,lastHand:0,fps:0,fpsN:0,fpsT:0,uiT:0,calcT:0,
+  fx:null,fy:null,fz:null,pt:null,p3:null,geo:false,down:false,cur:null,strokes:[],s3:[],calc:null,
+  view:{az:0,el:0,zoom:1},vbase:null,drag:null,ptrs:{},
+  dwell:{k:null,t:0,done:false},flash:'',flashT:0,rect:{dx:0,dy:0,dw:300,dh:240,s:1},
+  cls:[],uid:1,net:null,netIds:null,hist:{loss:[],tr:[],te:[]},cm:null,training:false,stopTrain:false,trainInfo:'',
+  rec:null,pp:null,fw:null,ft:null,cand:-1,candT:0,active:-1,leaveT:0,best:-1,heldFrac:0,penT:0,penOn:false,penLost:0,thickT:0,lastFire:'',fireT:0,fireName:'',zLast:ZREF};
 var vid=$('vid'),stage=$('stage'),ctx=stage.getContext('2d'),wrap=$('stageWrap');
 var DPR=Math.min(2,window.devicePixelRatio||1),CW=300,CH=240;
 function mirror(){return CFG.cam==='user';}
-function inkColor(c){return c==='ink'?(CFG.bg==='white'?'#111111':'#ffffff'):c;}
+function is3(){return CFG.dim==='3d';}
+function list(){return is3()?S.s3:S.strokes;}
+function inkColor(c){return c==='ink'?((CFG.bg==='white')?'#111111':'#ffffff'):c;}
 
-/* ---------- filtro One Euro (suaviza lento, no atrasa rápido) ---------- */
+/* ---------- filtro One Euro ---------- */
 function lp(a,x,p){return p+a*(x-p);}
 function alphaOf(cut,dt){var tau=1/(2*Math.PI*cut);return 1/(1+tau/dt);}
 function euro(st,x,dt,minCut,beta){
@@ -312,13 +430,39 @@ function euro(st,x,dt,minCut,beta){
 }
 function minCutOf(){return .15+4*(1-CFG.smooth);}
 var BETA=12;
-
-/* ---------- geometría de la mano ---------- */
 function angle3(a,b,c){
   var u=[a.x-b.x,a.y-b.y,a.z-b.z],v=[c.x-b.x,c.y-b.y,c.z-b.z],dot=u[0]*v[0]+u[1]*v[1]+u[2]*v[2],nu=Math.hypot(u[0],u[1],u[2]),nv=Math.hypot(v[0],v[1],v[2]);
   return Math.acos(nu*nv>0?clamp(dot/(nu*nv),-1,1):1)*180/Math.PI;
 }
 function dist3(a,b){return Math.hypot(a.x-b.x,a.y-b.y,a.z-b.z);}
+
+/* ---------- datos guardados (gestos y red) ---------- */
+var saveT=0;
+function saveData(){clearTimeout(saveT);saveT=setTimeout(doSave,400);}
+function doSave(){
+  try{
+    var o={v:1,uid:S.uid,cls:S.cls.map(function(c){return {u:c.u,name:c.name,act:c.act,takes:c.takes,s:c.s.map(function(e){return [e.take,e.f.map(function(x){return Math.round(x*1000)/1000;})];})};})};
+    if(S.net){var r=function(a){return Array.prototype.map.call(a,function(x){return Math.round(x*1e5)/1e5;});};
+      o.net={nh:S.net.nh,nk:S.net.nk,ids:S.netIds,W1:r(S.net.W1),b1:r(S.net.b1),W2:r(S.net.W2),b2:r(S.net.b2),hist:S.hist,cm:S.cm};}
+    localStorage.setItem('aire.data',JSON.stringify(o));
+  }catch(e){setErr('No pude guardar los datos en el celular (¿memoria llena?). Borra ejemplos que no necesites.');}
+}
+function loadData(){
+  var o=null;try{o=JSON.parse(localStorage.getItem('aire.data')||'null');}catch(e){}
+  if(o&&o.cls){
+    S.uid=o.uid||1;
+    S.cls=o.cls.map(function(c){return {u:c.u,name:c.name,act:c.act||{type:'none'},takes:c.takes||0,s:(c.s||[]).map(function(e){return {take:e[0],f:e[1]};})};});
+    if(o.net&&o.net.W1&&o.net.W1.length===o.net.nh*NIN){var n=makeNet(NIN,o.net.nh,o.net.nk,1);n.W1.set(o.net.W1);n.b1.set(o.net.b1);n.W2.set(o.net.W2);n.b2.set(o.net.b2);
+      S.net=n;S.netIds=o.net.ids;S.hist=o.net.hist||S.hist;S.cm=o.net.cm||null;}
+    return;
+  }
+  S.cls=[{u:1,name:'Dibujar',act:{type:'pen'},takes:0,s:[]},{u:2,name:'Mover',act:{type:'none'},takes:0,s:[]},{u:3,name:'Paz',act:{type:'colornext'},takes:0,s:[]},{u:4,name:'Puño',act:{type:'undo'},takes:0,s:[]}];S.uid=5;
+}
+function netValid(){
+  if(!S.net||!S.netIds||S.netIds.length!==S.cls.length)return false;
+  for(var i=0;i<S.cls.length;i++)if(S.cls[i].u!==S.netIds[i])return false;
+  return true;
+}
 
 /* ---------- biblioteca, modelo y cámara ---------- */
 function withTimeout(p,ms,msg){return new Promise(function(ok,ko){var t=setTimeout(function(){ko(new Error(msg));},ms);p.then(function(v){clearTimeout(t);ok(v);},function(e){clearTimeout(t);ko(e);});});}
@@ -344,7 +488,7 @@ async function openCam(){
   st.getVideoTracks().forEach(function(t){t.onended=function(){if(S.stream===st)stop('La cámara se detuvo.');};});
   await vid.play();
   await new Promise(function(r){if(vid.videoWidth)r();else vid.onloadedmetadata=function(){r();};});
-  S.vw=vid.videoWidth;S.vh=vid.videoHeight;S.lastT=-1;S.hand_=null;layout();
+  S.vw=vid.videoWidth;S.vh=vid.videoHeight;S.lastT=-1;S.h=null;layout();
 }
 function closeCam(){if(S.stream){S.stream.getTracks().forEach(function(t){t.onended=null;t.stop();});S.stream=null;}vid.srcObject=null;}
 function camError(e){
@@ -374,8 +518,8 @@ async function start(){
   }
 }
 function stop(msg){
-  S.running=false;S.starting=false;cancelAnimationFrame(S.raf);closeCam();S.hand_=null;endStroke();S.fx=S.fy=null;S.down=false;
-  ctx.setTransform(1,0,0,1,0,0);ctx.clearRect(0,0,stage.width,stage.height);$('empty').hidden=false;setMsg(msg||'Cámara apagada.');ui();
+  S.running=false;S.starting=false;cancelAnimationFrame(S.raf);closeCam();S.h=null;S.rec=null;endStroke();S.fx=S.fy=S.fz=null;S.down=false;S.pp=null;S.cand=-1;S.active=-1;S.penOn=false;
+  ctx.setTransform(1,0,0,1,0,0);ctx.clearRect(0,0,stage.width,stage.height);$('empty').hidden=false;setMsg(msg||'Cámara apagada.');ui();updGest();
 }
 async function flipCam(){
   CFG.cam=CFG.cam==='user'?'environment':'user';saveCfg();
@@ -383,74 +527,165 @@ async function flipCam(){
   try{await openCam();setErr('');}catch(e){CFG.cam=CFG.cam==='user'?'environment':'user';saveCfg();setErr(camError(e));try{await openCam();}catch(e2){stop(camError(e2));}}
   ui();
 }
-function howtoShort(){return CFG.mode==='pinza'?'Junta pulgar e índice para dibujar; sepáralos para mover sin dibujar.':'Estira el índice y dobla los demás dedos para dibujar; abre la mano para mover sin dibujar.';}
+function howtoShort(){
+  var m=CFG.pen==='train'&&!netValid()?'pinza':CFG.pen;
+  var t=m==='pinza'?'Junta pulgar e índice para dibujar; sepáralos para mover sin dibujar.':(m==='indice'?'Estira el índice y dobla los demás dedos para dibujar; abre la mano para mover sin dibujar.':'Haz tu gesto «Dibujar» (el que tenga la acción Lápiz abajo) para dibujar.');
+  return t+(is3()?' En 3D acerca o aleja la mano para dibujar en profundidad.':'');
+}
 
 /* ---------- trazos ---------- */
-function endStroke(){
-  if(S.cur){if(S.cur.pts.length<1)S.strokes.pop();S.cur=null;}
+function endStroke(){if(S.cur){S.cur=null;}}
+function startStroke(p){
+  var s={c:COLS[CFG.color],w:is3()?CFG.width:CFG.width/Math.max(120,S.rect.dw),pts:[p]};list().push(s);S.cur=s;
 }
-function startStroke(u,v){
-  var s={c:COLS[CFG.color],w:CFG.width/Math.max(120,S.rect.dw),pts:[{x:u,y:v}]};S.strokes.push(s);S.cur=s;
+function undo(){endStroke();list().pop();center3();updPen();}
+function clearAll(){endStroke();if(is3())S.s3=[];else S.strokes=[];center3();updPen();}
+function strokeLen(s){var L=0,i;for(i=1;i<s.pts.length;i++){var a=s.pts[i],b=s.pts[i-1];L+=is3()?Math.hypot(a.x-b.x,a.y-b.y,a.z-b.z):Math.hypot(a.x-b.x,(a.y-b.y)*S.rect.dh/S.rect.dw);}return L;}
+var C3={x:0,y:0,z:ZREF};
+function center3(){
+  var n=0,sx=0,sy=0,sz=0;S.s3.forEach(function(s){s.pts.forEach(function(p){sx+=p.x;sy+=p.y;sz+=p.z;n++;});});
+  C3=n?{x:sx/n,y:sy/n,z:sz/n}:{x:0,y:0,z:ZREF};
 }
-function undo(){endStroke();S.strokes.pop();updPen();}
-function clearAll(){endStroke();S.strokes=[];updPen();}
-function strokeLen(s){var L=0,i;for(i=1;i<s.pts.length;i++)L+=Math.hypot(s.pts[i].x-s.pts[i-1].x,(s.pts[i].y-s.pts[i-1].y)*S.rect.dh/S.rect.dw);return L;}
 
-/* ---------- detección y lápiz ---------- */
+/* ---------- detección ---------- */
 function detect(now){
   var h=null,res=null;
-  if(S.fake){var f=S.fake(now);if(f)h={lm:f.landmarks,wl:f.worldLandmarks};}
+  if(S.fake){var f=S.fake(now);if(f)h={lm:f.landmarks,wl:f.worldLandmarks,label:f.label||'Right'};}
   else if(S.hand){
     try{res=S.hand.detectForVideo(vid,now);}catch(e){res=null;}
-    if(res&&res.landmarks&&res.landmarks[0])h={lm:res.landmarks[0],wl:res.worldLandmarks[0]};
+    if(res&&res.landmarks&&res.landmarks[0]){var cat=res.handedness&&res.handedness[0]&&res.handedness[0][0];h={lm:res.landmarks[0],wl:res.worldLandmarks[0],label:cat?cat.categoryName:'Right'};}
   }
   S.fpsN++;if(now-S.fpsT>1000){S.fps=S.fpsN*1000/(now-S.fpsT);S.fpsN=0;S.fpsT=now;}
   if(!h){
-    if(S.hand_&&now-S.lastHand>300){S.hand_=null;S.fx=S.fy=null;if(S.down){S.down=false;endStroke();}S.calc=null;}
+    if(S.h&&now-S.lastHand>300){S.h=null;S.fx=S.fy=S.fz=null;S.calc=null;S.pp=null;S.fw=null;S.ft=null;S.p3=null;S.pt=null;S.geo=false;}
     return;
   }
   var dt=S.lastHand?clamp((now-S.lastHand)/1000,.008,.1):.033;
-  if(!S.hand_||now-S.lastHand>300){S.fx={};S.fy={};}
-  S.lastHand=now;S.hand_={lm:h.lm,wl:h.wl};
-  var lm=h.lm,wl=h.wl,mir=mirror(),i,P;
-  var size=dist3(wl[0],wl[9])||1,dp=dist3(wl[4],wl[8]),r=dp/size;
-  if(CFG.mode==='pinza')P={x:(lm[4].x+lm[8].x)/2,y:(lm[4].y+lm[8].y)/2};else P={x:lm[8].x,y:lm[8].y};
-  var u=mir?1-P.x:P.x,v=P.y;
-  var mc=minCutOf(),ex=euro(S.fx,u,dt,mc,BETA),ey=euro(S.fy,v,dt,mc,BETA);
-  var pt={x:ex.x,y:ey.x};S.pt=pt;
-  /* ¿lápiz abajo? con histéresis */
-  var want=S.down,info={};
-  if(CFG.mode==='pinza'){
-    var on=CFG.pinch,off=CFG.pinch+.12;info={r:r,on:on,off:off,d:dp,size:size};
-    if(!S.down&&r<on)want=true;else if(S.down&&r>off)want=false;
-  }else{
-    var ai=angle3(wl[5],wl[6],wl[7]),am=angle3(wl[9],wl[10],wl[11]),ar=angle3(wl[13],wl[14],wl[15]);info={ai:ai,am:am,ar:ar};
-    if(!S.down&&ai>155&&am<135&&ar<135)want=true;else if(S.down&&(ai<140||am>150))want=false;
+  if(!S.h||now-S.lastHand>300){S.fx={};S.fy={};S.fz={};}
+  S.lastHand=now;S.h=h;
+  var lm=h.lm,wl=h.wl,mir=mirror(),P;
+  /* gesto: características y red */
+  var ft=featurize(wl,h.label);S.ft=ft;
+  if(ft){
+    if(S.rec&&S.rec.state==='rec'&&now-S.rec.last>=40){var c=S.cls[S.rec.ci];if(c&&c.s.length<800){c.s.push({take:c.takes+1,f:Array.prototype.slice.call(ft)});S.rec.n++;S.rec.last=now;}}
+    if(netValid()){S.fw=forward(S.net,ft);var p=S.fw.p;if(!S.pp||S.pp.length!==p.length)S.pp=Array.prototype.slice.call(p);else for(var i=0;i<p.length;i++)S.pp[i]+=(p[i]-S.pp[i])*.5;}
+    else{S.fw=null;S.pp=null;}
   }
-  var R=S.rect,inBar=CFG.bar&&pt.y*R.dh<BARH;
+  /* punto del lápiz */
+  var size=dist3(wl[0],wl[9])||1,dp=dist3(wl[4],wl[8]),r=dp/size;
+  var mode=(CFG.pen==='train'&&!netValid())?'pinza':CFG.pen;
+  if(mode==='indice')P={x:lm[8].x,y:lm[8].y};else P={x:(lm[4].x+lm[8].x)/2,y:(lm[4].y+lm[8].y)/2};
+  var u=mir?1-P.x:P.x,v=P.y,mc=minCutOf(),ex=euro(S.fx,u,dt,mc,BETA),ey=euro(S.fy,v,dt,mc,BETA);
+  S.pt={x:ex.x,y:ey.x};
+  /* profundidad por el tamaño de la mano en la imagen */
+  var fimg=(S.vw/2)/Math.tan(CFG.hfov*Math.PI/360),Limg=Math.hypot((lm[0].x-lm[9].x)*S.vw,(lm[0].y-lm[9].y)*S.vh),Zraw=Limg>3?clamp(fimg*size/Limg,.12,1.2):S.zLast;
+  var ez=euro(S.fz,Zraw/.1,dt,mc,BETA),Zf=ez.x*.1;S.zLast=Zf;
+  var Zg=ZREF+(Zf-ZREF)*CFG.zgain;
+  S.p3={x:(S.pt.x*S.vw-S.vw/2)*Zg/fimg,y:(S.pt.y*S.vh-S.vh/2)*Zg/fimg,z:Zg};
+  /* ¿lápiz abajo según la geometría? (con histéresis) */
+  var want=S.geo,info={};
+  if(mode==='pinza'){
+    var on=CFG.pinch,off=CFG.pinch+.12;info={r:r,on:on,off:off,d:dp,size:size};
+    if(!S.geo&&r<on)want=true;else if(S.geo&&r>off)want=false;
+  }else if(mode==='indice'){
+    var ai=angle3(wl[5],wl[6],wl[7]),am=angle3(wl[9],wl[10],wl[11]),ar=angle3(wl[13],wl[14],wl[15]);info={ai:ai,am:am,ar:ar};
+    if(!S.geo&&ai>155&&am<135&&ar<135)want=true;else if(S.geo&&(ai<140||am>150))want=false;
+  }
+  S.geo=want;
+  S.calc={P:P,u:u,v:v,ex:ex,ey:ey,ez:ez,Zraw:Zraw,Zf:Zf,Zg:Zg,Limg:Limg,Lw:size,fimg:fimg,dt:dt,info:info,mode:mode,mc:mc,mir:mir};
+}
+/* lápiz: decide si está abajo y agrega puntos */
+function applyPen(now){
+  var h=S.h&&now-S.lastHand<400;
+  if(!h||!S.pt){if(S.down){S.down=false;endStroke();}return;}
+  var R=S.rect,mode=(CFG.pen==='train'&&!netValid())?'pinza':CFG.pen;
+  var want=mode==='train'?S.penOn:S.geo;
+  var sp=is3()?proj3(S.p3):null,scr=is3()?(sp?{x:(sp.x-R.dx)/R.dw,y:(sp.y-R.dy)/R.dh}:S.pt):S.pt;
+  var inBar=CFG.bar&&scr.y*R.dh<BARH;
   if(inBar)want=false;
-  if(want&&!S.down){S.down=true;startStroke(pt.x,pt.y);}
+  S.calc&&(S.calc.inBar=inBar);
+  if(want&&!S.down){S.down=true;startStroke(is3()?{x:S.p3.x,y:S.p3.y,z:S.p3.z}:{x:S.pt.x,y:S.pt.y});}
   else if(!want&&S.down){S.down=false;endStroke();}
-  if(S.down&&S.cur){var last=S.cur.pts[S.cur.pts.length-1];if(Math.hypot((pt.x-last.x)*R.dw,(pt.y-last.y)*R.dh)>1.5)S.cur.pts.push({x:pt.x,y:pt.y});}
-  S.calc={P:P,u:u,v:v,ex:ex,ey:ey,dt:dt,info:info,down:S.down,inBar:inBar,mir:mir,mc:mc};
-  tickDwell(now,pt,inBar);
+  if(S.down&&S.cur){
+    var last=S.cur.pts[S.cur.pts.length-1];
+    if(is3()){var p=S.p3;if(Math.hypot(p.x-last.x,p.y-last.y,p.z-last.z)>.004){S.cur.pts.push({x:p.x,y:p.y,z:p.z});center3();}}
+    else{var q=S.pt;if(Math.hypot((q.x-last.x)*R.dw,(q.y-last.y)*R.dh)>1.5)S.cur.pts.push({x:q.x,y:q.y});}
+  }
+  tickDwell(now,scr,inBar);
 }
 /* barra de botones: esperar sobre un botón para activarlo */
-function btnRect(k){var R=S.rect,w=R.dw/BTN.length;return {x:R.dx+w*k,w:w};}
+function btnX(k){var R=S.rect,w=R.dw/BTN.length;return {x:R.dx+w*k,w:w};}
 function tickDwell(now,pt,inBar){
   var D=S.dwell,R=S.rect,px=R.dx+pt.x*R.dw,k=-1,i;
-  if(inBar){for(i=0;i<BTN.length;i++){var b=btnRect(i);if(px>=b.x&&px<b.x+b.w){k=i;break;}}}
+  if(inBar){for(i=0;i<BTN.length;i++){var b=btnX(i);if(px>=b.x&&px<b.x+b.w){k=i;break;}}}
   if(k<0){D.k=null;D.done=false;return;}
   if(D.k!==k){D.k=k;D.t=now;D.done=false;return;}
-  var need=BTN[k].k==='clear'?1100:600;
-  if(!D.done&&now-D.t>=need){D.done=true;pressBtn(BTN[k].k);}
+  var need=BTN[k]==='clear'?1100:600;
+  if(!D.done&&now-D.t>=need){D.done=true;pressBtn(BTN[k]);}
 }
 function pressBtn(k){
-  if(k.charAt(0)==='c'&&k.length===2){CFG.color=+k.charAt(1);saveCfg();flash('Color elegido');renderColors();}
+  if(k.charAt(0)==='c'&&k.length===2){setColor(+k.charAt(1));flash('Color elegido');}
   else if(k==='undo'){undo();flash('Deshecho');}
   else if(k==='clear'){clearAll();flash('Dibujo borrado');}
 }
+function setColor(i){CFG.color=((i%COLS.length)+COLS.length)%COLS.length;saveCfg();renderColors();}
 function flash(t){S.flash=t;S.flashT=performance.now();}
+
+/* ---------- gestos → acciones ---------- */
+function holdOf(c){var t=(c.act||{}).type;return t==='pen'?CFG.penHold:(t==='clear'?1200:CFG.hold);}
+function fire(ci,now){
+  var c=S.cls[ci],a=c.act||{type:'none'};S.fireT=now;S.fireName=c.name;
+  switch(a.type){
+    case 'colornext':setColor(CFG.color+1);S.lastFire='Siguiente color';break;
+    case 'color':setColor(a.idx||0);S.lastFire='Color '+((a.idx||0)+1);break;
+    case 'undo':undo();S.lastFire='Deshacer';break;
+    case 'clear':clearAll();S.lastFire='Borrar todo';break;
+    case 'save':savePNG();S.lastFire='Guardar imagen';break;
+    case 'bg':CFG.bg=BGS[(BGS.indexOf(CFG.bg)+1)%BGS.length];saveCfg();renderColors();S.lastFire='Fondo: '+CFG.bg;break;
+    case 'dim':setDim(is3()?'2d':'3d');S.lastFire=is3()?'Modo 3D':'Modo 2D';break;
+    case 'thick':S.thickT=now;changeThick(a.delta||1);S.lastFire='Grosor '+CFG.width;break;
+    case 'view':if(S.calc)S.vbase={az:S.view.az,el:S.view.el,u:S.calc.u,v:S.calc.v};S.lastFire='Girando la vista';break;
+    case 'pen':S.lastFire='Lápiz';break;
+    default:S.lastFire='(sin acción)';
+  }
+}
+function changeThick(d){CFG.width=clamp(CFG.width+d,2,16);saveCfg();$('cf_width').value=CFG.width;$('cfo_width').textContent=CFG.width+' px';}
+function tickEngine(now){
+  var hasHand=S.h&&now-S.lastHand<400,best=-1,cid=-1,i;
+  if(S.pp&&hasHand&&netValid()){best=0;for(i=1;i<S.pp.length;i++)if(S.pp[i]>S.pp[best])best=i;if(S.pp[best]>=CFG.thr)cid=best;}
+  S.best=best;
+  /* lápiz entrenado: reacciona rápido y se suelta con histéresis */
+  var pc=-1;for(i=0;i<S.cls.length;i++)if(S.cls[i].act&&S.cls[i].act.type==='pen'){pc=i;break;}
+  if(CFG.pen==='train'&&pc>=0&&S.pp&&hasHand&&netValid()){
+    var pv=S.pp[pc],isBest=best===pc,ok=isBest&&pv>=(S.penOn?CFG.thr-.2:CFG.thr);
+    if(ok){if(!S.penT)S.penT=now;S.penLost=0;if(S.penOn||now-S.penT>=CFG.penHold)S.penOn=true;}
+    else{S.penT=0;if(S.penOn){if(!S.penLost)S.penLost=now;if(now-S.penLost>90)S.penOn=false;}}
+  }else{S.penOn=false;S.penT=0;}
+  if(cid!==S.cand){S.cand=cid;S.candT=now;}
+  var need=cid>=0?holdOf(S.cls[cid]):0,held=cid>=0&&now-S.candT>=need;
+  S.heldFrac=cid>=0?clamp((now-S.candT)/Math.max(1,need),0,1):0;
+  if(cid!==S.active){
+    if(S.leaveT===0)S.leaveT=now;
+    if(S.active>=0&&now-S.leaveT>CFG.cool)S.active=-1;
+  }else S.leaveT=0;
+  if(held&&S.active!==cid){S.active=cid;S.leaveT=0;fire(cid,now);}
+  if(held&&S.active===cid){
+    var a=S.cls[cid].act||{};
+    if(a.type==='thick'&&now-S.thickT>350){S.thickT=now;changeThick(a.delta||1);}
+    else if(a.type==='view'&&S.vbase&&S.calc){S.view.az=S.vbase.az+(S.calc.u-S.vbase.u)*180;S.view.el=clamp(S.vbase.el+(S.calc.v-S.vbase.v)*120,-89,89);}
+  }
+}
+function setDim(d){CFG.dim=d;saveCfg();endStroke();S.down=false;center3();ui();updPen();if(S.running)setMsg(howtoShort());}
+
+/* ---------- vista 3D ---------- */
+function proj3(P,R,k){
+  R=R||S.rect;var v=S.view,az=v.az*Math.PI/180,el=v.el*Math.PI/180,ca=Math.cos(az),sa=Math.sin(az),ce=Math.cos(el),se=Math.sin(el),c=C3;
+  var q0=P.x-c.x,q1=P.y-c.y,q2=P.z-c.z,x1=q0*ca+q2*sa,z1=-q0*sa+q2*ca,y2=q1*ce-z1*se,z2=q1*se+z1*ce,X=x1+c.x,Y=y2+c.y,Z=z2+c.z;
+  if(Z<.06)return null;
+  var fs=((S.vw/2)/Math.tan(CFG.hfov*Math.PI/360))*(R.s||1)*v.zoom;
+  return {x:R.dx+R.dw/2+fs*X/Z,y:R.dy+R.dh/2+fs*Y/Z,z:Z};
+}
+function rotDir(x,y,z){var v=S.view,az=v.az*Math.PI/180,el=v.el*Math.PI/180,ca=Math.cos(az),sa=Math.sin(az),ce=Math.cos(el),se=Math.sin(el),x1=x*ca+z*sa,z1=-x*sa+z*ca,y2=y*ce-z1*se;return {x:x1,y:y2};}
 
 /* ---------- dibujo ---------- */
 function layout(){
@@ -459,10 +694,10 @@ function layout(){
   stage.width=Math.round(CW*DPR);stage.height=Math.round(CH*DPR);fitDock();
 }
 function computeRect(){var s=Math.min(CW/S.vw,CH/S.vh),dw=S.vw*s,dh=S.vh*s;S.rect={dx:(CW-dw)/2,dy:(CH-dh)/2,dw:dw,dh:dh,s:s};}
-function drawStrokes(g,R,k,cs){
+function drawStrokes2(g,R,k){
   g.lineCap='round';g.lineJoin='round';
   S.strokes.forEach(function(s){
-    g.strokeStyle=cs(s.c);g.fillStyle=cs(s.c);g.lineWidth=Math.max(1,s.w*R.dw*k);
+    g.strokeStyle=g.fillStyle=inkColor(s.c);g.lineWidth=Math.max(1,s.w*R.dw*k);
     var P=s.pts;
     if(P.length===1){g.beginPath();g.arc(R.dx+P[0].x*R.dw,R.dy+P[0].y*R.dh,g.lineWidth/2,0,6.2832);g.fill();return;}
     g.beginPath();g.moveTo(R.dx+P[0].x*R.dw,R.dy+P[0].y*R.dh);
@@ -470,47 +705,112 @@ function drawStrokes(g,R,k,cs){
     var L=P[P.length-1];g.lineTo(R.dx+L.x*R.dw,R.dy+L.y*R.dh);g.stroke();
   });
 }
-function icon(k){return k==='undo'?'↶':(k==='clear'?'🗑':'');}
+function drawStrokes3(g,R){
+  g.lineCap='round';g.lineJoin='round';var sc=R.dw/360,items=[];
+  S.s3.forEach(function(s){
+    var pr=s.pts.map(function(p){return proj3(p,R);}),zs=0,n=0;pr.forEach(function(q){if(q){zs+=q.z;n++;}});
+    if(n)items.push({s:s,pr:pr,z:zs/n});
+  });
+  items.sort(function(a,b){return b.z-a.z;});
+  items.forEach(function(it){
+    var s=it.s,pr=it.pr,col=inkColor(s.c),i;g.strokeStyle=g.fillStyle=col;
+    if(pr.length===1&&pr[0]){var lw=clamp(s.w*sc*C3.z/pr[0].z,1,60);g.beginPath();g.arc(pr[0].x,pr[0].y,lw/2,0,6.2832);g.fill();return;}
+    for(i=1;i<pr.length;i++){
+      var a=pr[i-1],b=pr[i];if(!a||!b)continue;
+      g.lineWidth=clamp(s.w*sc*C3.z/((a.z+b.z)/2),1,60);g.beginPath();g.moveTo(a.x,a.y);g.lineTo(b.x,b.y);g.stroke();
+    }
+  });
+}
+function drawGrid3(g,R){
+  var Yg=C3.y+.25,i,P,Q;g.lineWidth=1;g.strokeStyle='rgba(255,255,255,.16)';g.beginPath();
+  for(i=-4;i<=4;i++){
+    P=proj3({x:C3.x+i*.1,y:Yg,z:C3.z-.4},R);Q=proj3({x:C3.x+i*.1,y:Yg,z:C3.z+.4},R);if(P&&Q){g.moveTo(P.x,P.y);g.lineTo(Q.x,Q.y);}
+    P=proj3({x:C3.x-.4,y:Yg,z:C3.z+i*.1},R);Q=proj3({x:C3.x+.4,y:Yg,z:C3.z+i*.1},R);if(P&&Q){g.moveTo(P.x,P.y);g.lineTo(Q.x,Q.y);}
+  }
+  g.stroke();
+}
+function drawTriad(g,R){
+  var x0=R.dx+34,y0=R.dy+R.dh-30,ax=[[1,0,0,'#ff6b6b','X'],[0,1,0,'#51cf66','Y'],[0,0,1,'#4dabf7','Z']];
+  g.lineWidth=2.5;g.lineCap='round';g.font='700 11px system-ui,sans-serif';
+  ax.forEach(function(a){var d=rotDir(a[0],a[1],a[2]);g.strokeStyle=a[3];g.fillStyle=a[3];g.beginPath();g.moveTo(x0,y0);g.lineTo(x0+d.x*22,y0+d.y*22);g.stroke();g.fillText(a[4],x0+d.x*28-3,y0+d.y*28+4);});
+}
+/* fondo + trazos: sirve para la pantalla y para guardar la imagen */
+function drawScene(g,R,k,forSave){
+  var mir=mirror();
+  if(CFG.bg==='white'){g.fillStyle='#ffffff';g.fillRect(R.dx,R.dy,R.dw,R.dh);}
+  else if(CFG.bg==='black'){g.fillStyle='#000000';g.fillRect(R.dx,R.dy,R.dw,R.dh);}
+  else if(CFG.bg==='grid'){var gr=g.createLinearGradient(0,R.dy,0,R.dy+R.dh);gr.addColorStop(0,'#10141f');gr.addColorStop(1,'#1d2740');g.fillStyle=gr;g.fillRect(R.dx,R.dy,R.dw,R.dh);}
+  else{
+    if(vid.readyState>=2&&vid.videoWidth){g.save();if(mir){g.translate(R.dx*2+R.dw,0);g.scale(-1,1);}
+      var off=is3()&&(Math.abs(S.view.az)>1||Math.abs(S.view.el)>1||S.view.zoom!==1);if(off)g.globalAlpha=.35;g.drawImage(vid,R.dx,R.dy,R.dw,R.dh);g.restore();}
+    else if(S.fake){g.fillStyle='#223';g.fillRect(R.dx,R.dy,R.dw,R.dh);}
+  }
+  if(is3()){if(CFG.bg==='grid')drawGrid3(g,R);drawStrokes3(g,R);}
+  else drawStrokes2(g,R,k);
+}
 function render(){
   var now=performance.now();computeRect();var R=S.rect,mir=mirror();
   ctx.setTransform(DPR,0,0,DPR,0,0);ctx.clearRect(0,0,CW,CH);ctx.fillStyle='#0c0c0c';ctx.fillRect(0,0,CW,CH);
-  if(CFG.bg==='white'){ctx.fillStyle='#ffffff';ctx.fillRect(R.dx,R.dy,R.dw,R.dh);}
-  else if(CFG.bg==='black'){ctx.fillStyle='#000000';ctx.fillRect(R.dx,R.dy,R.dw,R.dh);}
-  else if(vid.readyState>=2&&vid.videoWidth){ctx.save();if(mir){ctx.translate(CW,0);ctx.scale(-1,1);}ctx.drawImage(vid,R.dx,R.dy,R.dw,R.dh);ctx.restore();}
-  else if(S.fake){ctx.fillStyle='#223';ctx.fillRect(R.dx,R.dy,R.dw,R.dh);}
-  drawStrokes(ctx,R,1,inkColor);
-  var h=S.hand_;
+  if(is3()&&CFG.spin&&!S.drag&&!(S.active>=0&&S.cls[S.active]&&(S.cls[S.active].act||{}).type==='view'))S.view.az+=.35;
+  ctx.save();ctx.beginPath();ctx.rect(R.dx,R.dy,R.dw,R.dh);ctx.clip();
+  drawScene(ctx,R,1,false);
+  if(is3())drawTriad(ctx,R);
+  ctx.restore();
+  var h=S.h;
   if(h&&CFG.skel){
-    ctx.lineCap='round';ctx.strokeStyle='rgba(255,255,255,.55)';ctx.lineWidth=2;ctx.beginPath();
-    BONES.forEach(function(b){var p=h.lm[b[0]],q=h.lm[b[1]];ctx.moveTo(R.dx+(mir?1-p.x:p.x)*R.dw,R.dy+p.y*R.dh);ctx.lineTo(R.dx+(mir?1-q.x:q.x)*R.dw,R.dy+q.y*R.dh);});ctx.stroke();
+    ctx.lineCap='round';ctx.strokeStyle='rgba(255,255,255,.55)';ctx.lineWidth=2;
+    var sx=1,ox=0,oy=0,sc=1;
+    if(is3()){sc=.28;ox=R.dx+R.dw-R.dw*sc-6;oy=R.dy+R.dh-R.dh*sc-6;ctx.fillStyle='rgba(0,0,0,.45)';ctx.fillRect(ox,oy,R.dw*sc,R.dh*sc);}
+    ctx.beginPath();
+    BONES.forEach(function(b){var p=h.lm[b[0]],q=h.lm[b[1]];
+      var px=(is3()?ox:R.dx)+(mir?1-p.x:p.x)*R.dw*sc,py=(is3()?oy:R.dy)+p.y*R.dh*sc,qx=(is3()?ox:R.dx)+(mir?1-q.x:q.x)*R.dw*sc,qy=(is3()?oy:R.dy)+q.y*R.dh*sc;
+      ctx.moveTo(px,py);ctx.lineTo(qx,qy);});ctx.stroke();
   }
   /* barra de botones */
   if(CFG.bar){
     ctx.fillStyle='rgba(0,0,0,.45)';ctx.fillRect(R.dx,R.dy,R.dw,BARH);
     BTN.forEach(function(b,i){
-      var r=btnRect(i),cx=r.x+r.w/2,cy=R.dy+BARH/2,sel=b.k.length===2&&b.k.charAt(0)==='c'&&+b.k.charAt(1)===CFG.color;
-      if(b.k.charAt(0)==='c'&&b.k.length===2){ctx.fillStyle=inkColor(COLS[+b.k.charAt(1)]);ctx.beginPath();ctx.arc(cx,cy,12,0,6.2832);ctx.fill();ctx.strokeStyle=sel?'#fff':'rgba(255,255,255,.4)';ctx.lineWidth=sel?3:1.5;ctx.stroke();}
-      else{ctx.font='20px system-ui,sans-serif';ctx.textAlign='center';ctx.fillStyle='#fff';ctx.fillText(icon(b.k),cx,cy+7);ctx.textAlign='left';}
-      if(S.dwell.k===i&&!S.dwell.done){var need=b.k==='clear'?1100:600,fr=clamp((now-S.dwell.t)/need,0,1);ctx.strokeStyle='#9dffb0';ctx.lineWidth=3;ctx.beginPath();ctx.arc(cx,cy,18,-1.5708,-1.5708+6.2832*fr);ctx.stroke();}
+      var r=btnX(i),cx=r.x+r.w/2,cy=R.dy+BARH/2,isC=b.length===2&&b.charAt(0)==='c',sel=isC&&+b.charAt(1)===CFG.color;
+      if(isC){ctx.fillStyle=inkColor(COLS[+b.charAt(1)]);if(CFG.bg==='white'&&COLS[+b.charAt(1)]==='ink')ctx.fillStyle='#111';ctx.beginPath();ctx.arc(cx,cy,12,0,6.2832);ctx.fill();ctx.strokeStyle=sel?'#fff':'rgba(255,255,255,.4)';ctx.lineWidth=sel?3:1.5;ctx.stroke();}
+      else{ctx.font='20px system-ui,sans-serif';ctx.textAlign='center';ctx.fillStyle='#fff';ctx.fillText(b==='undo'?'↶':'🗑',cx,cy+7);ctx.textAlign='left';}
+      if(S.dwell.k===i&&!S.dwell.done){var need=b==='clear'?1100:600,fr=clamp((now-S.dwell.t)/need,0,1);ctx.strokeStyle='#9dffb0';ctx.lineWidth=3;ctx.beginPath();ctx.arc(cx,cy,18,-1.5708,-1.5708+6.2832*fr);ctx.stroke();}
     });
   }
   /* cursor */
   if(S.pt&&h){
-    var cx2=R.dx+S.pt.x*R.dw,cy2=R.dy+S.pt.y*R.dh,col=inkColor(COLS[CFG.color]);
-    ctx.lineWidth=2.5;ctx.strokeStyle='#fff';ctx.beginPath();ctx.arc(cx2,cy2,S.down?CFG.width/2+3:10,0,6.2832);
-    if(S.down){ctx.fillStyle=col;ctx.fill();}ctx.stroke();
-    if(!S.down){ctx.strokeStyle=col;ctx.lineWidth=2;ctx.beginPath();ctx.arc(cx2,cy2,6,0,6.2832);ctx.stroke();}
+    var col=inkColor(COLS[CFG.color]),cx2,cy2,ok=true;
+    if(is3()){
+      var pr=proj3(S.p3);ok=!!pr;
+      if(pr){cx2=pr.x;cy2=pr.y;var fl=proj3({x:S.p3.x,y:C3.y+.25,z:S.p3.z});
+        if(fl&&CFG.bg==='grid'){ctx.setLineDash([3,3]);ctx.strokeStyle='rgba(255,255,255,.5)';ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(cx2,cy2);ctx.lineTo(fl.x,fl.y);ctx.stroke();ctx.setLineDash([]);}
+        ctx.font='700 11px system-ui,sans-serif';ctx.lineWidth=3;ctx.strokeStyle='rgba(0,0,0,.8)';ctx.fillStyle='#fff';var tx=Math.round(S.p3.z*100)+' cm';ctx.strokeText(tx,cx2+12,cy2-10);ctx.fillText(tx,cx2+12,cy2-10);}
+    }else{cx2=R.dx+S.pt.x*R.dw;cy2=R.dy+S.pt.y*R.dh;}
+    if(ok){ctx.lineWidth=2.5;ctx.strokeStyle='#fff';ctx.beginPath();ctx.arc(cx2,cy2,S.down?clamp(CFG.width/2+3,6,20):10,0,6.2832);
+      if(S.down){ctx.fillStyle=col;ctx.fill();}ctx.stroke();
+      if(!S.down){ctx.strokeStyle=col;ctx.lineWidth=2;ctx.beginPath();ctx.arc(cx2,cy2,6,0,6.2832);ctx.stroke();}}
   }
-  if(!h&&S.running){ctx.font='700 14px system-ui,sans-serif';ctx.textAlign='center';ctx.lineWidth=4;ctx.strokeStyle='rgba(0,0,0,.8)';ctx.fillStyle='#fff';ctx.strokeText('Muestra tu mano',CW/2,CH-12);ctx.fillText('Muestra tu mano',CW/2,CH-12);ctx.textAlign='left';}
-  if(now-S.flashT<1200&&S.flash){ctx.font='700 14px system-ui,sans-serif';ctx.textAlign='center';ctx.lineWidth=4;ctx.strokeStyle='rgba(0,0,0,.8)';ctx.fillStyle='#9dffb0';ctx.strokeText('✓ '+S.flash,CW/2,R.dy+BARH+22);ctx.fillText('✓ '+S.flash,CW/2,R.dy+BARH+22);ctx.textAlign='left';}
+  function lab(t,x,y,c,sz,al){ctx.font='700 '+(sz||13)+'px system-ui,sans-serif';ctx.textAlign=al||'center';ctx.lineWidth=4;ctx.strokeStyle='rgba(0,0,0,.8)';ctx.fillStyle=c||'#fff';ctx.strokeText(t,x,y);ctx.fillText(t,x,y);ctx.textAlign='left';}
+  if(!h&&S.running)lab('Muestra tu mano',CW/2,CH-12,'#fff',14);
+  /* gesto detectado y grabación */
+  var r=S.rec;
+  if(r){
+    ctx.strokeStyle='#e5484d';ctx.lineWidth=5;ctx.strokeRect(2.5,2.5,CW-5,CH-5);
+    var nm=S.cls[r.ci]?S.cls[r.ci].name:'';
+    if(r.state==='count'){var left=Math.ceil(CFG.count-(now-r.t0)/1000);lab(String(Math.max(1,left)),CW/2,CH/2+24,'#fff',80);lab('Prepárate: «'+nm+'»',CW/2,R.dy+BARH+24,'#fff',16);}
+    else{var fr=clamp((now-r.t1)/1000/CFG.recDur,0,1);ctx.fillStyle='#e5484d';ctx.fillRect(0,CH-8,CW*fr,8);lab('● Grabando «'+nm+'» · '+r.n+' ejemplos',CW/2,R.dy+BARH+20,'#fff',14);}
+  }else if(h&&netValid()&&S.pp&&S.best>=0){
+    var b=S.best,pv=S.pp[b],sure=pv>=CFG.thr;
+    ctx.fillStyle='rgba(0,0,0,.5)';ctx.fillRect(0,CH-24,CW*.55,24);
+    lab((sure?S.cls[b].name:'…')+' '+Math.round(pv*100)+' %',8,CH-7,sure?GC[b%GC.length]:'#cfcfcf',13,'left');
+    if(sure){ctx.fillStyle=GC[b%GC.length];ctx.fillRect(0,CH-26,CW*.55*S.heldFrac,3);}
+  }
+  if(now-S.fireT<1400&&S.fireName)lab('✓ '+S.fireName+' → '+S.lastFire,CW/2,R.dy+BARH+(r?44:22),'#9dffb0',13);
+  if(now-S.flashT<1200&&S.flash)lab('✓ '+S.flash,CW/2,R.dy+BARH+22,'#9dffb0',14);
 }
 function savePNG(){
   var R=S.rect,k=Math.min(2,1080/Math.max(1,R.dw)),W=Math.round(R.dw*k),H=Math.round(R.dh*k),c=document.createElement('canvas');c.width=W;c.height=H;
-  var g=c.getContext('2d');
-  if(CFG.bg==='white'){g.fillStyle='#fff';g.fillRect(0,0,W,H);}
-  else if(CFG.bg==='black'){g.fillStyle='#000';g.fillRect(0,0,W,H);}
-  else{g.fillStyle='#111';g.fillRect(0,0,W,H);if(vid.readyState>=2&&vid.videoWidth){g.save();if(mirror()){g.translate(W,0);g.scale(-1,1);}g.drawImage(vid,0,0,W,H);g.restore();}}
-  drawStrokes(g,{dx:0,dy:0,dw:W,dh:H},k*R.dw/W,inkColor);
+  var g=c.getContext('2d'),R2={dx:0,dy:0,dw:W,dh:H,s:R.s*k};
+  g.fillStyle='#111';g.fillRect(0,0,W,H);drawScene(g,R2,1,true);
   c.toBlob(function(b){
     if(!b){setErr('No pude crear la imagen.');return;}
     var a=document.createElement('a'),d=new Date(),p=function(n){return (n<10?'0':'')+n;};
@@ -518,43 +818,203 @@ function savePNG(){
     setMsg('Imagen guardada (Descargas).');
   },'image/png');
 }
+function exportObj(){
+  if(!S.s3.length){setErr('Aún no hay nada dibujado en 3D.');return;}
+  var out=['# Dibujo en el aire (metros; +x derecha, +y arriba, +z hacia ti)'],n=0;
+  S.s3.forEach(function(s,i){
+    out.push('o trazo_'+(i+1));var first=n+1;
+    s.pts.forEach(function(p){out.push('v '+p.x.toFixed(4)+' '+(-p.y).toFixed(4)+' '+(ZREF-p.z).toFixed(4));n++;});
+    if(s.pts.length>1){var ids=[];for(var j=first;j<=n;j++)ids.push(j);out.push('l '+ids.join(' '));}
+  });
+  var b=new Blob([out.join('\n')+'\n'],{type:'text/plain'}),a=document.createElement('a'),d=new Date(),p2=function(x){return (x<10?'0':'')+x;};
+  a.href=URL.createObjectURL(b);a.download='dibujo3d-'+p2(d.getHours())+p2(d.getMinutes())+p2(d.getSeconds())+'.obj';document.body.appendChild(a);a.click();a.remove();setTimeout(function(){URL.revokeObjectURL(a.href);},4000);
+  setMsg('Exportado el .obj ('+n+' puntos). Ábrelo en Blender o MeshLab.');
+}
+
+/* ---------- grabación de gestos ---------- */
+function startRec(ci){
+  if(S.rec){stopRec(false);return;}
+  if(S.training){setErr('Espera a que termine el entrenamiento.');return;}
+  if(!S.running){setErr('Primero inicia la cámara con ▶ Cámara.');return;}
+  setErr('');var now=performance.now();
+  S.rec={ci:ci,state:CFG.count>0?'count':'rec',t0:now,t1:CFG.count>0?0:now,n:0,last:0};updGest();
+}
+function stopRec(){
+  var r=S.rec;S.rec=null;
+  if(r){var c=S.cls[r.ci];if(c){if(r.n>0)c.takes++;
+    if(r.n===0)setMsg('No vi la mano durante la grabación. Intenta de nuevo con la mano bien visible.');else setMsg('Listo: '+r.n+' ejemplos de «'+c.name+'».');}
+    saveData();}
+  updGest();
+}
+function tickRec(now){
+  var r=S.rec;if(!r)return;
+  if(r.state==='count'){if((now-r.t0)/1000>=CFG.count){r.state='rec';r.t1=now;}}
+  else if((now-r.t1)/1000>=CFG.recDur)stopRec();
+}
+
+/* ---------- entrenamiento ---------- */
+function prep(){
+  var K=S.cls.length,bad=[];
+  if(K<2)return {ok:false,msg:'Necesitas al menos 2 gestos para entrenar.'};
+  S.cls.forEach(function(c){if(c.s.length<15)bad.push('«'+c.name+'» ('+c.s.length+')');});
+  if(bad.length)return {ok:false,msg:'Faltan ejemplos (mínimo 15, mejor 100 o más): '+bad.join(', ')+'.'};
+  var tr=[],te=[];
+  S.cls.forEach(function(c,k){
+    var maxT=0;c.s.forEach(function(e){if(e.take>maxT)maxT=e.take;});var multi=false,first=c.s[0].take;c.s.forEach(function(e){if(e.take!==first)multi=true;});
+    var cut=Math.floor(c.s.length*.8);
+    c.s.forEach(function(e,j){var isTest=multi?(e.take===maxT):(j>=cut);(isTest?te:tr).push({f:e.f,y:k});});
+  });
+  return {ok:true,K:K,tr:tr,te:te};
+}
+function evalAcc(net,set,limit){
+  if(!set.length)return null;var ok=0,n=0,step=limit&&set.length>limit?set.length/limit:1,i;
+  for(i=0;i<set.length;i+=step){var e=set[Math.floor(i)],p=forward(net,e.f).p,b=0,k;for(k=1;k<p.length;k++)if(p[k]>p[b])b=k;n++;if(b===e.y)ok++;}
+  return ok/n;
+}
+function confusion(net,set,K){
+  var m=[],i,j;for(i=0;i<K;i++){m.push([]);for(j=0;j<K;j++)m[i].push(0);}
+  set.forEach(function(e){var p=forward(net,e.f).p,b=0,k;for(k=1;k<K;k++)if(p[k]>p[b])b=k;m[e.y][b]++;});
+  return m;
+}
+function train(){
+  if(S.training){S.stopTrain=true;return;}
+  if(S.rec)stopRec();
+  var d=prep();if(!d.ok){setErr(d.msg);return;}
+  setErr('');S.training=true;S.stopTrain=false;
+  var K=d.K,net=makeNet(NIN,CFG.nh,K,7+S.uid),rnd=mulberry(11),epoch=0,tr=d.tr,te=d.te,n=tr.length;
+  S.hist={loss:[],tr:[],te:[]};ui();
+  function runEpoch(){
+    var order=[],i,b,tot=0,cnt=0;for(i=0;i<n;i++)order.push(i);
+    for(i=n-1;i>0;i--){var j=Math.floor(rnd()*(i+1)),t=order[i];order[i]=order[j];order[j]=t;}
+    for(b=0;b<n;b+=CFG.batch){
+      var id=order.slice(b,b+CFG.batch),X=[],Y=[],idx=[];
+      id.forEach(function(q,w){var f=tr[q].f;X.push(CFG.aug>0&&rnd()<.8?augment(f,CFG.aug,rnd):f);Y.push(tr[q].y);idx.push(w);});
+      var g=grads(net,X,Y,idx);adam(net,g.G,CFG.lr);tot+=g.loss*id.length;cnt+=id.length;
+    }
+    S.hist.loss.push(tot/cnt);S.hist.tr.push(evalAcc(net,tr,300));S.hist.te.push(te.length?evalAcc(net,te):null);
+  }
+  function step(){
+    if(S.stopTrain||epoch>=CFG.epochs){
+      S.training=false;S.net=net;S.netIds=S.cls.map(function(c){return c.u;});S.cm={m:confusion(net,te.length?te:tr,K),n:te.length?te.length:tr.length,test:!!te.length};
+      saveData();S.pp=null;S.cand=-1;S.active=-1;
+      setMsg((S.stopTrain?'Entrenamiento detenido. ':'Entrenamiento listo. ')+'Precisión de prueba: '+(S.hist.te[S.hist.te.length-1]!=null?Math.round(S.hist.te[S.hist.te.length-1]*100)+' %':'sin datos de prueba')+'.');
+      ui();renderTrain();return;
+    }
+    var t=performance.now();
+    do{runEpoch();epoch++;}while(performance.now()-t<14&&epoch<CFG.epochs&&!S.stopTrain);
+    S.trainInfo='Época '+epoch+' de '+CFG.epochs;renderTrain();setTimeout(step,0);
+  }
+  setTimeout(step,0);
+}
+function exportNet(){
+  if(!netValid()){setErr('Primero entrena la red.');return;}
+  var r=function(a){return Array.prototype.map.call(a,function(x){return Math.round(x*1e6)/1e6;});};
+  var o={descripcion:'Red de gestos de la mano: entrada 60 (20 puntos de la mano en 3D respecto a la muñeca, divididos entre la longitud muñeca–nudillo medio; mano izquierda con x invertida), capa oculta ReLU, salida softmax',nin:NIN,nh:S.net.nh,nk:S.net.nk,clases:S.cls.map(function(c){return c.name;}),acciones:S.cls.map(function(c){return (c.act||{}).type;}),W1:r(S.net.W1),b1:r(S.net.b1),W2:r(S.net.W2),b2:r(S.net.b2)};
+  var b=new Blob([JSON.stringify(o)],{type:'application/json'}),a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='aire-red.json';document.body.appendChild(a);a.click();a.remove();setTimeout(function(){URL.revokeObjectURL(a.href);},4000);
+  setMsg('Red exportada como aire-red.json (Descargas).');
+}
+function drawCurves(){
+  var c=$('curves'),w=c.clientWidth,h=c.clientHeight;if(!w)return;c.width=Math.round(w*DPR);c.height=Math.round(h*DPR);
+  var g=c.getContext('2d');g.setTransform(DPR,0,0,DPR,0,0);var st=getComputedStyle(document.body);
+  var col=function(v){return getComputedStyle(document.documentElement).getPropertyValue(v).trim();};
+  g.fillStyle=st.backgroundColor;g.fillRect(0,0,w,h);var L=36,R=8,T=8,B=20,pw=w-L-R,ph=h-T-B;
+  g.strokeStyle=col('--grid');g.fillStyle=col('--muted');g.font='10px system-ui';g.lineWidth=1;
+  for(var i=0;i<=4;i++){var y=T+ph*i/4;g.beginPath();g.moveTo(L,y);g.lineTo(L+pw,y);g.stroke();g.fillText(String(Math.round(100-i*25))+'%',2,y+3);}
+  var H=S.hist,n=H.loss.length;if(n<1){g.fillText('Las curvas aparecen al entrenar',L+8,T+ph/2);return;}
+  var tot=Math.max(n,CFG.epochs);function X(k){return L+pw*k/Math.max(1,tot-1);}
+  var mx=Math.max.apply(null,H.loss)||1;
+  function line(arr,color,norm,dash){g.strokeStyle=color;g.lineWidth=2;g.setLineDash(dash||[]);g.beginPath();var st2=false;arr.forEach(function(v,k){if(v==null)return;var y=T+ph*(1-(norm?v/mx:v));if(!st2){g.moveTo(X(k),y);st2=true;}else g.lineTo(X(k),y);});g.stroke();g.setLineDash([]);}
+  line(H.loss,col('--c0'),true);line(H.tr,col('--c1'),false);line(H.te,col('--c1'),false,[5,4]);
+  g.fillStyle=col('--muted');g.fillText('época 1',L,h-5);g.fillText('época '+tot,L+pw-46,h-5);
+}
+function renderTrain(){
+  var H=S.hist,n=H.loss.length,N=0;S.cls.forEach(function(c){N+=c.s.length;});
+  var last=function(a){return a.length&&a[a.length-1]!=null?Math.round(a[a.length-1]*100)+' %':'—';};
+  $('tStats').innerHTML='Ejemplos: <b>'+N+'</b> · Parámetros: <b>'+nParams(NIN,S.net?S.net.nh:CFG.nh,S.cls.length)+'</b>'+(n?' · Error: <b>'+H.loss[n-1].toFixed(3)+'</b> · Entrenamiento: <b>'+last(H.tr)+'</b> · Prueba: <b>'+last(H.te)+'</b>':'')+(S.training?'<br>'+S.trainInfo:(S.net&&!netValid()?'<br><b>Cambiaste los gestos: vuelve a entrenar.</b>':''));
+  drawCurves();
+  var w=$('cmWrap');
+  if(S.cm&&S.cm.m.length===S.cls.length){
+    var h='<table class="cm"><thead><tr><th>real \\ detectado</th>'+S.cls.map(function(c){return '<th><span class="nm">'+esc(c.name)+'</span></th>';}).join('')+'</tr></thead><tbody>';
+    S.cm.m.forEach(function(row,i){h+='<tr><td><span class="nm">'+esc(S.cls[i].name)+'</span></td>'+row.map(function(v,j){return '<td'+(i===j?' class="dg"':'')+'>'+v+'</td>';}).join('')+'</tr>';});
+    w.innerHTML=h+'</tbody></table>';$('cmNote').textContent=S.cm.test?'Calculada con '+S.cm.n+' ejemplos que la red nunca vio al entrenar (tu última grabación de cada gesto).':'Calculada con los mismos datos de entrenamiento (graba cada gesto 2 veces para tener datos de prueba).';
+  }else{w.innerHTML='<p class="note" style="margin:8px">Aún no hay resultados.</p>';$('cmNote').textContent='';}
+}
+
+/* ---------- lista de gestos ---------- */
+function actHtml(c,i){
+  var a=c.act||{type:'none'},h='<div class="arow"><span>Acción</span><select class="sel" data-act="'+i+'">'+ACTS.map(function(o){return '<option value="'+o[0]+'"'+(a.type===o[0]?' selected':'')+'>'+o[1]+'</option>';}).join('')+'</select></div>';
+  if(a.type==='color'){h+='<div class="arow"><span>Color</span><select class="sel" data-aidx="'+i+'">'+COLS.map(function(_,j){return '<option value="'+j+'"'+((a.idx||0)===j?' selected':'')+'>'+['Rojo','Azul','Verde','Naranja','Morado','Tinta (blanco/negro)'][j]+'</option>';}).join('')+'</select></div>';}
+  if(a.type==='thick'){h+='<div class="arow"><span>Cambio</span><select class="sel" data-adel="'+i+'"><option value="1"'+((a.delta||1)>0?' selected':'')+'>Más grueso (+)</option><option value="-1"'+((a.delta||1)<0?' selected':'')+'>Más fino (−)</option></select></div>';}
+  return h;
+}
+function renderGest(){
+  var h='';
+  S.cls.forEach(function(c,i){
+    h+='<div class="cls" id="g'+i+'"><div class="chead"><span class="dot" style="background:'+GC[i%GC.length]+'"></span><input class="cname" data-gn="'+i+'" value="'+esc(c.name)+'" aria-label="Nombre del gesto"><button class="btn alt x" data-gdel="'+i+'" type="button" aria-label="Borrar gesto">✕</button></div>'+
+      '<div class="cinfo" id="gi'+i+'"></div>'+actHtml(c,i)+
+      '<div class="btns" style="margin:6px 0 0"><button class="btn rec" data-grec="'+i+'" type="button" id="gr'+i+'">● Grabar</button><button class="btn alt sm" data-gclr="'+i+'" type="button">Borrar ejemplos</button></div></div>';
+  });
+  $('gList').innerHTML=h||'<p class="note">Aún no hay gestos. Añade uno.</p>';updGest();
+}
+function updGest(){
+  S.cls.forEach(function(c,i){
+    var inf=$('gi'+i);if(!inf)return;
+    inf.textContent=c.s.length+' ejemplos · '+c.takes+' grabaciones'+(c.s.length<15?' · faltan ejemplos':'');
+    var b=$('gr'+i);if(!b)return;var on=S.rec&&S.rec.ci===i;
+    b.textContent=on?(S.rec.state==='count'?'… cuenta atrás (tocar cancela)':'■ Detener ('+S.rec.n+')'):'● Grabar';b.className='btn rec'+(on?' rec-on':'');
+  });
+}
 
 /* ---------- paneles ---------- */
 function fmt(v,d){return (v<0?'−':'')+Math.abs(v).toFixed(d==null?2:d);}
 function updPen(){
-  var n=S.strokes.length,pts=0;S.strokes.forEach(function(s){pts+=s.pts.length;});
-  var c=S.calc;
-  $('pStats').innerHTML='Lápiz: <b>'+(S.hand_?(S.down?'ABAJO (dibuja)':'ARRIBA (mueve)'):'sin mano')+'</b> · Trazos: <b>'+n+'</b> · Puntos: <b>'+pts+'</b>'+(c?' · Velocidad: <b>'+fmt(Math.hypot(c.ex.v,c.ey.v),2)+'</b> recuadros/s':'');
-  var f=$('pinchFill'),o=$('pinchOut'),nt=$('pinchNote');
-  if(CFG.mode==='pinza'){
-    var r=c&&c.info.r!=null?c.info.r:null;
-    f.style.width=(r==null?0:clamp(r/1,0,1)*100).toFixed(0)+'%';o.textContent=r==null?'—':r.toFixed(2);
-    nt.textContent='Pinza = distancia pulgar–índice ÷ tamaño de la mano. Baja el lápiz cuando es menor que '+CFG.pinch.toFixed(2)+' y lo sube cuando pasa de '+(CFG.pinch+.12).toFixed(2)+'.';
-  }else{
-    var ai=c&&c.info.ai!=null?c.info.ai:null;
-    f.style.width=(ai==null?0:clamp(ai/180,0,1)*100).toFixed(0)+'%';o.textContent=ai==null?'—':ai.toFixed(0)+'°';
+  var n=list().length,pts=0;list().forEach(function(s){pts+=s.pts.length;});
+  var c=S.calc,hand=S.h&&performance.now()-S.lastHand<400;
+  $('pStats').innerHTML='Lápiz: <b>'+(hand?(S.down?'ABAJO (dibuja)':'ARRIBA (mueve)'):'sin mano')+'</b> · Trazos: <b>'+n+'</b> · Puntos: <b>'+pts+'</b>'+(c?' · Velocidad: <b>'+fmt(Math.hypot(c.ex.v,c.ey.v),2)+'</b> recuadros/s':'')+(is3()&&c?'<br>Profundidad de la mano: <b>'+fmt(c.Zf*100,0)+' cm</b>':'');
+  var f=$('pinchFill'),o=$('pinchOut'),nt=$('pinchNote'),mode=(CFG.pen==='train'&&!netValid())?'pinza':CFG.pen;
+  if(mode==='pinza'){
+    var r=c&&c.info.r!=null?c.info.r:null;f.style.width=(r==null?0:clamp(r,0,1)*100).toFixed(0)+'%';o.textContent=r==null?'—':r.toFixed(2);
+    nt.textContent='Pinza = distancia pulgar–índice ÷ tamaño de la mano. Baja el lápiz cuando es menor que '+CFG.pinch.toFixed(2)+' y lo sube cuando pasa de '+(CFG.pinch+.12).toFixed(2)+'.'+(CFG.pen==='train'?' (Entrena la red para usar el gesto entrenado.)':'');
+  }else if(mode==='indice'){
+    var ai=c&&c.info.ai!=null?c.info.ai:null;f.style.width=(ai==null?0:clamp(ai/180,0,1)*100).toFixed(0)+'%';o.textContent=ai==null?'—':ai.toFixed(0)+'°';
     nt.textContent='Barra = qué tan estirado está tu índice (180° = recto). Dibuja cuando el índice está estirado y el medio y el anular doblados.';
+  }else{
+    var pc=-1;S.cls.forEach(function(k,i){if(k.act&&k.act.type==='pen'&&pc<0)pc=i;});
+    var pv=pc>=0&&S.pp?S.pp[pc]:null;f.style.width=(pv==null?0:pv*100).toFixed(0)+'%';o.textContent=pv==null?'—':Math.round(pv*100)+' %';
+    nt.textContent=pc>=0?'Barra = qué tan seguro está de que haces «'+S.cls[pc].name+'». Dibuja cuando pasa de '+Math.round(CFG.thr*100)+' %.':'Ningún gesto tiene la acción «Lápiz abajo». Elígela en la sección 3.';
   }
 }
 function renderCalc(){
   var el=$('calc'),c=S.calc;if(!c){el.innerHTML='<span class="note">Muestra la mano a la cámara.</span>';return;}
-  var R=S.rect,P=c.P,info=c.info,h='';
-  var pinza=CFG.mode==='pinza';
-  h+='<div class="step"><span class="k">① El punto del lápiz</span><div class="eq">'+(pinza?'punta pulgar (4) y punta índice (8)<br>P = ((x₄+x₈)/2, (y₄+y₈)/2) = <b>('+fmt(P.x,3)+', '+fmt(P.y,3)+')</b>':'punta del índice (8): P = <b>('+fmt(P.x,3)+', '+fmt(P.y,3)+')</b>')+'<br>(0 a 1 dentro de la imagen de la cámara)</div></div>';
-  h+='<div class="step"><span class="k">② ¿Lápiz abajo o arriba?</span><div class="eq">'+(pinza?
-    'distancia pulgar–índice d = <b>'+fmt(info.d*100,1)+' cm</b>; tamaño de la mano s = |muñeca−punto 9| = <b>'+fmt(info.size*100,1)+' cm</b><br>pinza = d ÷ s = <b>'+fmt(info.r,2)+'</b><br>bajar si &lt; '+fmt(info.on,2)+'; subir si &gt; '+fmt(info.off,2)+' → '+(c.inBar?'<b>en la barra: no dibuja</b>':'<b>'+(c.down?'ABAJO':'ARRIBA')+'</b>'):
-    'ángulo del índice = <b>'+fmt(info.ai,0)+'°</b>, medio = <b>'+fmt(info.am,0)+'°</b>, anular = <b>'+fmt(info.ar,0)+'°</b><br>abajo si índice &gt; 155° y los otros &lt; 135° → '+(c.inBar?'<b>en la barra: no dibuja</b>':'<b>'+(c.down?'ABAJO':'ARRIBA')+'</b>'))+'</div></div>';
-  var x=c.ex;
+  var R=S.rect,P=c.P,info=c.info,h='',x=c.ex;
+  h+='<div class="step"><span class="k">① El punto del lápiz</span><div class="eq">'+(c.mode==='indice'?'punta del índice (8): P = <b>('+fmt(P.x,3)+', '+fmt(P.y,3)+')</b>':'punta pulgar (4) e índice (8)<br>P = ((x₄+x₈)/2, (y₄+y₈)/2) = <b>('+fmt(P.x,3)+', '+fmt(P.y,3)+')</b>')+'<br>(0 a 1 dentro de la imagen de la cámara)</div></div>';
+  var st;
+  if(CFG.pen==='train'&&netValid()){var pc=-1;S.cls.forEach(function(k,i){if(k.act&&k.act.type==='pen'&&pc<0)pc=i;});st='gesto entrenado «'+(pc>=0?esc(S.cls[pc].name):'—')+'»: probabilidad = <b>'+(pc>=0&&S.pp?Math.round(S.pp[pc]*100):0)+' %</b> (baja si ≥ '+Math.round(CFG.thr*100)+' % y es el gesto más probable) → <b>'+(S.down?'ABAJO':'ARRIBA')+'</b>';}
+  else if(c.mode==='pinza')st='distancia pulgar–índice d = <b>'+fmt(info.d*100,1)+' cm</b>; tamaño de la mano s = <b>'+fmt(info.size*100,1)+' cm</b><br>pinza = d ÷ s = <b>'+fmt(info.r,2)+'</b><br>bajar si &lt; '+fmt(info.on,2)+'; subir si &gt; '+fmt(info.off,2)+' → <b>'+(S.down?'ABAJO':'ARRIBA')+'</b>';
+  else st='ángulo del índice = <b>'+fmt(info.ai,0)+'°</b>, medio = <b>'+fmt(info.am,0)+'°</b>, anular = <b>'+fmt(info.ar,0)+'°</b><br>abajo si índice &gt; 155° y los otros &lt; 135° → <b>'+(S.down?'ABAJO':'ARRIBA')+'</b>';
+  h+='<div class="step"><span class="k">② ¿Lápiz abajo o arriba?</span><div class="eq">'+st+(c.inBar?'<br><b>en la barra de arriba: no dibuja</b>':'')+'</div></div>';
   h+='<div class="step"><span class="k">③ Quitar el temblor (filtro)</span><div class="eq">'+(c.mir?'cámara frontal = espejo: u = 1 − x = <b>'+fmt(c.u,3)+'</b><br>':'u = x = <b>'+fmt(c.u,3)+'</b><br>')+
-    'velocidad |v| = '+fmt(Math.abs(x.v),2)+' recuadros/s<br>frecuencia de corte f = f<sub>mín</sub> + β·|v| = '+fmt(c.mc,2)+' + '+BETA+'·'+fmt(Math.abs(x.v),2)+' = <b>'+fmt(x.cut,2)+' Hz</b><br>α = 1 ÷ (1 + τ/Δt) con τ = 1/(2π·f) y Δt = '+fmt(c.dt*1000,0)+' ms → <b>α = '+fmt(x.a,2)+'</b><br>u<sub>suave</sub> = u<sub>ant</sub> + α·(u − u<sub>ant</sub>) = '+fmt(x.prev,3)+' + '+fmt(x.a,2)+'·('+fmt(x.raw,3)+' − '+fmt(x.prev,3)+') = <b>'+fmt(x.x,3)+'</b></div></div>';
-  h+='<div class="step"><span class="k">④ A la pantalla</span><div class="eq">píxel x = x₀ + u·ancho = '+fmt(R.dx,0)+' + '+fmt(x.x,3)+'·'+fmt(R.dw,0)+' = <b>'+fmt(R.dx+x.x*R.dw,0)+'</b><br>píxel y = y₀ + v·alto = '+fmt(R.dy,0)+' + '+fmt(c.ey.x,3)+'·'+fmt(R.dh,0)+' = <b>'+fmt(R.dy+c.ey.x*R.dh,0)+'</b></div></div>';
-  var s=S.cur||S.strokes[S.strokes.length-1];
-  h+='<div class="step"><span class="k">⑤ El trazo</span><div class="eq">trazos: <b>'+S.strokes.length+'</b>'+(s?' · trazo actual: <b>'+s.pts.length+'</b> puntos, largo ≈ '+fmt(strokeLen(s),2)+' anchos del recuadro':'')+'<br>los puntos se unen con curvas suaves (curva cuadrática entre puntos medios)</div></div>';
+    'velocidad |v| = '+fmt(Math.abs(x.v),2)+' recuadros/s<br>frecuencia de corte f = f<sub>mín</sub> + β·|v| = '+fmt(c.mc,2)+' + '+BETA+'·'+fmt(Math.abs(x.v),2)+' = <b>'+fmt(x.cut,2)+' Hz</b><br>α = 1 ÷ (1 + τ/Δt), τ = 1/(2π·f), Δt = '+fmt(c.dt*1000,0)+' ms → <b>α = '+fmt(x.a,2)+'</b><br>u<sub>suave</sub> = u<sub>ant</sub> + α·(u − u<sub>ant</sub>) = '+fmt(x.prev,3)+' + '+fmt(x.a,2)+'·('+fmt(x.raw,3)+' − '+fmt(x.prev,3)+') = <b>'+fmt(x.x,3)+'</b></div></div>';
+  if(is3()){
+    var p3=S.p3||{x:0,y:0,z:0};
+    h+='<div class="step"><span class="k">④ Profundidad (3D)</span><div class="eq">f = (ancho/2) ÷ tan(campo/2) = '+fmt(c.fimg,0)+' px<br>tamaño real de la palma L = <b>'+fmt(c.Lw*100,1)+' cm</b> · tamaño en la imagen ℓ = <b>'+fmt(c.Limg,0)+' px</b><br>Z = f·L ÷ ℓ = '+fmt(c.fimg,0)+'·'+fmt(c.Lw,3)+' ÷ '+fmt(c.Limg,0)+' = <b>'+fmt(c.Zraw*100,0)+' cm</b> → suavizado <b>'+fmt(c.Zf*100,0)+' cm</b><br>con profundidad ×'+CFG.zgain+': Z′ = '+(ZREF*100).toFixed(0)+' + ('+fmt(c.Zf*100,0)+' − '+(ZREF*100).toFixed(0)+')·'+CFG.zgain+' = <b>'+fmt(c.Zg*100,0)+' cm</b></div></div>';
+    h+='<div class="step"><span class="k">⑤ Del píxel al espacio</span><div class="eq">X = (u·ancho − ancho/2)·Z′ ÷ f = <b>'+fmt(p3.x*100,1)+' cm</b><br>Y = (v·alto − alto/2)·Z′ ÷ f = <b>'+fmt(p3.y*100,1)+' cm</b><br>punto 3D = (<b>'+fmt(p3.x,3)+', '+fmt(p3.y,3)+', '+fmt(p3.z,3)+'</b>) m<br>vista: giro '+fmt(S.view.az,0)+'°, elevación '+fmt(S.view.el,0)+'°</div></div>';
+  }else{
+    h+='<div class="step"><span class="k">④ A la pantalla</span><div class="eq">píxel x = x₀ + u·ancho = '+fmt(R.dx,0)+' + '+fmt(x.x,3)+'·'+fmt(R.dw,0)+' = <b>'+fmt(R.dx+x.x*R.dw,0)+'</b><br>píxel y = y₀ + v·alto = '+fmt(R.dy,0)+' + '+fmt(c.ey.x,3)+'·'+fmt(R.dh,0)+' = <b>'+fmt(R.dy+c.ey.x*R.dh,0)+'</b></div></div>';
+  }
+  var s=S.cur||list()[list().length-1];
+  h+='<div class="step"><span class="k">'+(is3()?'⑥':'⑤')+' El trazo</span><div class="eq">trazos: <b>'+list().length+'</b>'+(s?' · trazo actual: <b>'+s.pts.length+'</b> puntos, largo ≈ '+fmt(strokeLen(s),2)+(is3()?' m':' anchos del recuadro'):'')+'</div></div>';
+  if(netValid()&&S.fw&&S.pp){
+    var K=S.cls.length,rows='',mx=Math.max.apply(null,Array.prototype.slice.call(S.fw.z2)),i;
+    for(i=0;i<K;i++)rows+='<tr'+(i===S.best?' class="top"':'')+'><td>'+esc(S.cls[i].name)+'</td><td>'+fmt(S.fw.z2[i],2)+'</td><td>'+Math.exp(S.fw.z2[i]-mx).toFixed(3)+'</td><td>'+(S.fw.p[i]*100).toFixed(1)+' %</td></tr>';
+    h+='<div class="step"><span class="k">'+(is3()?'⑦':'⑥')+' Gesto de la mano (red entrenada)</span><div class="eq">60 números de la forma de tu mano → '+S.net.nh+' neuronas (ReLU) → '+K+' salidas<br>probabilidad<sub>k</sub> = e<sup>z<sub>k</sub></sup> / Σ e<sup>z</sup></div><div class="tablewrap"><table><thead><tr><th>gesto</th><th>z</th><th>e<sup>z−z<sub>máx</sub></sup></th><th>prob.</th></tr></thead><tbody>'+rows+'</tbody></table></div></div>';
+  }
   el.innerHTML=h;
 }
 function renderColors(){
   $('colors').innerHTML='<span class="lbl">Color</span>'+COLS.map(function(c,i){return '<button class="chip sw2" type="button" data-col="'+i+'" aria-pressed="'+(CFG.color===i?'true':'false')+'" aria-label="Color '+(i+1)+'" style="background:'+(c==='ink'?(CFG.bg==='white'?'#111':'#fff'):c)+'"></button>';}).join('');
   document.querySelectorAll('[data-bg]').forEach(function(b){b.setAttribute('aria-pressed',b.dataset.bg===CFG.bg?'true':'false');});
+  document.querySelectorAll('[data-dim]').forEach(function(b){b.setAttribute('aria-pressed',b.dataset.dim===CFG.dim?'true':'false');});
 }
 
 /* ---------- bucle ---------- */
@@ -566,13 +1026,14 @@ function loop(){
     if(vid.videoWidth!==S.vw||vid.videoHeight!==S.vh){S.vw=vid.videoWidth;S.vh=vid.videoHeight;layout();}
     if(S.fake)detect(now);else if(vid.currentTime!==S.lastT){S.lastT=vid.currentTime;detect(now);}
   }else if(S.fake)detect(now);
-  render();
+  computeRect();tickRec(now);tickEngine(now);applyPen(now);render();
   if(now-S.uiT>200){S.uiT=now;updLive(now);}
 }
 function updLive(now){
-  $('dockSt').innerHTML=S.running?('<b>'+S.fps.toFixed(0)+'</b> fps<br>'+(S.hand_?(S.down?'dibujando':'mano sí'):'sin mano')):(S.starting?'Cargando…':'');
-  updPen();
-  if($('cCalc').open&&now-S.calcT>200){S.calcT=now;renderCalc();}
+  var hand=S.h&&now-S.lastHand<400;
+  $('dockSt').innerHTML=S.running?('<b>'+S.fps.toFixed(0)+'</b> fps<br>'+(hand?(S.down?'dibujando':'mano sí'):'sin mano')):(S.starting?'Cargando…':'');
+  updPen();if(S.rec)updGest();
+  if($('cCalc').open&&now-S.calcT>220){S.calcT=now;renderCalc();}
 }
 
 /* ---------- interfaz ---------- */
@@ -581,9 +1042,14 @@ function setErr(t){var e=$('statusl');if(t){e.className='statusl err';e.textCont
 function fitDock(){document.querySelector('main').style.paddingBottom=($('dock').offsetHeight+18)+'px';}
 function ui(){
   var b=$('btnGo');b.textContent=S.running?'■ Cámara':(S.starting?'Cargando…':'▶ Cámara');b.className=S.running?'btn stop':'btn';b.disabled=S.starting;
+  var tb=S.training?'■ Parar':'🧠 Entrenar';$('btnTrain').textContent=tb;
+  $('btnDim').textContent=is3()?'3D':'2D';$('row3d').hidden=!is3();
+  $('btnSpin').textContent='Auto‑giro: '+(CFG.spin?'sí':'no');
+  $('note3d').textContent='Arrastra sobre el recuadro para girar la vista; con dos dedos, zoom. Lo que dibujes queda en el espacio.';
+  stage.style.touchAction=is3()?'none':'auto';
   $('btnFlip').title=mirror()?'Ahora: frontal (toca para la trasera)':'Ahora: trasera (toca para la frontal)';
   TOG.forEach(function(t){var e=$('tg_'+t[0]);if(e)e.setAttribute('aria-pressed',CFG[t[0]]?'true':'false');});
-  MODES.forEach(function(m){var e=$('md_'+m[0]);if(e)e.setAttribute('aria-pressed',CFG.mode===m[0]?'true':'false');});
+  MODES.forEach(function(m){var e=$('md_'+m[0]);if(e)e.setAttribute('aria-pressed',CFG.pen===m[0]?'true':'false');});
   SPEC.forEach(function(sp){$('cf_'+sp.k).value=CFG[sp.k];$('cfo_'+sp.k).textContent=sp.fmt(CFG[sp.k]);});
   $('howto').textContent=howtoShort();renderColors();fitDock();
 }
@@ -594,34 +1060,77 @@ function ui(){
   TOG.forEach(function(t){html+='<button class="chip" type="button" id="tg_'+t[0]+'" aria-pressed="false">'+t[1]+'</button>';});
   html+='</div>';
   SPEC.forEach(function(sp){html+='<div class="srow"><label for="cf_'+sp.k+'">'+sp.label+'<small>'+sp.hint+'</small></label><input id="cf_'+sp.k+'" type="range" min="'+sp.min+'" max="'+sp.max+'" step="'+sp.step+'"><output id="cfo_'+sp.k+'"></output></div>';});
-  html+='<div class="btns" style="margin:4px 0"><button class="btn alt sm" id="btnDef" type="button">Valores recomendados</button><button class="btn alt sm" id="btnClose" type="button">Cerrar</button></div>';
+  html+='<p class="note" style="margin:2px 0 6px">↻ = se aplica la próxima vez que entrenes (o reinicies la cámara). Lo demás actúa de inmediato.</p><div class="btns" style="margin:4px 0"><button class="btn alt sm" id="btnDef" type="button">Valores recomendados</button><button class="btn alt sm" id="btnClose" type="button">Cerrar</button></div>';
   sh.innerHTML=html;
 })();
-MODES.forEach(function(m){$('md_'+m[0]).addEventListener('click',function(){CFG.mode=m[0];saveCfg();S.down=false;endStroke();ui();if(S.running)setMsg(howtoShort());});});
+MODES.forEach(function(m){$('md_'+m[0]).addEventListener('click',function(){CFG.pen=m[0];saveCfg();S.down=false;S.geo=false;S.penOn=false;endStroke();ui();if(S.running)setMsg(howtoShort());});});
 TOG.forEach(function(t){$('tg_'+t[0]).addEventListener('click',async function(){
   CFG[t[0]]=!CFG[t[0]];saveCfg();
   if(t[0]==='gpu'&&S.hand&&!S.fake){try{S.hand.close();S.hand=null;S.hand=await mkHand();}catch(e){setErr('No pude recargar el modelo.');}}
   ui();});});
 SPEC.forEach(function(sp){var inp=$('cf_'+sp.k);
-  inp.addEventListener('input',function(){CFG[sp.k]=parseFloat(inp.value);$('cfo_'+sp.k).textContent=sp.fmt(CFG[sp.k]);saveCfg();if(sp.live&&S.hand)S.hand.setOptions(handOpts());});
+  inp.addEventListener('input',function(){CFG[sp.k]=parseFloat(inp.value);$('cfo_'+sp.k).textContent=sp.fmt(CFG[sp.k]);saveCfg();if(sp.live&&S.hand)S.hand.setOptions(handOpts());if(sp.k==='nh'||sp.k==='epochs')renderTrain();});
   if(sp.restartCam)inp.addEventListener('change',function(){if(S.running)openCam().catch(function(e){stop(camError(e));});});
 });
-$('btnDef').addEventListener('click',function(){for(var k in DEF)if(k!=='cam'&&k!=='bg'&&k!=='color')CFG[k]=DEF[k];saveCfg();if(S.hand)S.hand.setOptions(handOpts());ui();});
+$('btnDef').addEventListener('click',function(){for(var k in DEF)if(k!=='cam'&&k!=='bg'&&k!=='color'&&k!=='dim'&&k!=='pen')CFG[k]=DEF[k];saveCfg();if(S.hand)S.hand.setOptions(handOpts());ui();renderTrain();});
 function toggleSheet(force){var sh=$('sheet'),open=force==null?sh.hidden:force;sh.hidden=!open;$('btnCfg').setAttribute('aria-expanded',open?'true':'false');$('btnCfg').className=open?'btn':'btn alt';fitDock();}
 $('btnCfg').addEventListener('click',function(){toggleSheet();});
 $('btnClose').addEventListener('click',function(){toggleSheet(false);});
 $('btnGo').addEventListener('click',function(){S.running?stop():start();});
 $('btnFlip').addEventListener('click',flipCam);
+$('btnDim').addEventListener('click',function(){setDim(is3()?'2d':'3d');});
 $('btnUndo').addEventListener('click',undo);$('btnUndo2').addEventListener('click',undo);
-$('btnClear').addEventListener('click',function(){if(!S.strokes.length||confirm('¿Borrar todo el dibujo?'))clearAll();});
+$('btnClear').addEventListener('click',function(){if(!list().length||confirm('¿Borrar todo el dibujo?'))clearAll();});
 $('btnSave').addEventListener('click',savePNG);
-$('colors').addEventListener('click',function(e){var t=e.target.closest('button');if(!t||t.dataset.col==null)return;CFG.color=+t.dataset.col;saveCfg();renderColors();});
+$('btnObj').addEventListener('click',exportObj);
+$('btnFront').addEventListener('click',function(){S.view={az:0,el:0,zoom:1};});
+$('btnSpin').addEventListener('click',function(){CFG.spin=!CFG.spin;saveCfg();ui();});
+$('btnTrain').addEventListener('click',train);
+$('btnExport').addEventListener('click',exportNet);
+$('btnReset').addEventListener('click',function(){S.net=null;S.netIds=null;S.hist={loss:[],tr:[],te:[]};S.cm=null;S.pp=null;saveData();renderTrain();setMsg('Red reiniciada. Pulsa Entrenar.');});
+$('colors').addEventListener('click',function(e){var t=e.target.closest('button');if(!t||t.dataset.col==null)return;setColor(+t.dataset.col);});
 document.querySelectorAll('[data-bg]').forEach(function(b){b.addEventListener('click',function(){CFG.bg=b.dataset.bg;saveCfg();renderColors();});});
+document.querySelectorAll('[data-dim]').forEach(function(b){b.addEventListener('click',function(){setDim(b.dataset.dim);});});
+$('btnAddG').addEventListener('click',function(){S.cls.push({u:S.uid++,name:'Gesto '+(S.cls.length+1),act:{type:'none'},takes:0,s:[]});saveData();renderGest();renderTrain();});
+$('presets').innerHTML=PRESETS.map(function(n){return '<button class="chip" type="button" data-preset="'+esc(n)+'">＋ '+esc(n)+'</button>';}).join('');
+$('presets').addEventListener('click',function(e){
+  var t=e.target.closest('button');if(!t||!t.dataset.preset)return;var n=t.dataset.preset;
+  if(S.cls.some(function(c){return c.name===n;})){setMsg('«'+n+'» ya está en la lista.');return;}
+  S.cls.push({u:S.uid++,name:n,act:{type:'none'},takes:0,s:[]});saveData();renderGest();renderTrain();setMsg('Añadí «'+n+'». Pulsa ● Grabar en ella y elige su acción.');
+});
+$('gList').addEventListener('click',function(e){
+  var t=e.target.closest('button');if(!t)return;var d=t.dataset,i;
+  if(d.grec!=null)startRec(+d.grec);
+  else if(d.gclr!=null){i=+d.gclr;if(S.cls[i]){S.cls[i].s=[];S.cls[i].takes=0;saveData();updGest();}}
+  else if(d.gdel!=null){i=+d.gdel;if(S.cls[i]&&confirm('¿Borrar el gesto «'+S.cls[i].name+'» y sus ejemplos?')){S.cls.splice(i,1);saveData();renderGest();renderTrain();}}
+});
+$('gList').addEventListener('input',function(e){var t=e.target;if(t.dataset.gn!=null){var c=S.cls[+t.dataset.gn];if(c){c.name=t.value;saveData();}}});
+$('gList').addEventListener('change',function(e){
+  var t=e.target,d=t.dataset,c;
+  if(d.act!=null){c=S.cls[+d.act];var ty=t.value;c.act={type:ty};if(ty==='color')c.act.idx=1;if(ty==='thick')c.act.delta=1;
+    if(ty==='pen'){S.cls.forEach(function(k,i){if(i!==+d.act&&k.act&&k.act.type==='pen')k.act={type:'none'};});}
+    saveData();renderGest();}
+  else if(d.aidx!=null){S.cls[+d.aidx].act.idx=+t.value;saveData();}
+  else if(d.adel!=null){S.cls[+d.adel].act.delta=+t.value;saveData();}
+});
 document.querySelectorAll('.nav a').forEach(function(a){a.addEventListener('click',function(){var t=document.querySelector(a.getAttribute('href'));if(t&&t.tagName==='DETAILS')t.open=true;});});
-window.addEventListener('resize',layout);
+document.querySelectorAll('details.card').forEach(function(d){d.addEventListener('toggle',function(){if(d.id==='cTrain')drawCurves();});});
+window.addEventListener('resize',function(){layout();drawCurves();});
 
-window.__aire={S:S,CFG:CFG,start:start,stop:stop,undo:undo,clearAll:clearAll,renderCalc:renderCalc,euro:euro};
-layout();ui();updPen();
+/* girar la vista 3D con el dedo (una mano) y zoom (dos dedos) */
+stage.addEventListener('pointerdown',function(e){if(!is3())return;stage.setPointerCapture(e.pointerId);S.ptrs[e.pointerId]={x:e.clientX,y:e.clientY};S.drag=true;});
+stage.addEventListener('pointermove',function(e){
+  if(!is3()||!S.ptrs[e.pointerId])return;
+  var ids=Object.keys(S.ptrs),old=S.ptrs[e.pointerId];
+  if(ids.length===1){S.view.az+=(e.clientX-old.x)*.5;S.view.el=clamp(S.view.el-(e.clientY-old.y)*.4,-89,89);}
+  else if(ids.length===2){var o=ids.filter(function(i){return +i!==e.pointerId;})[0],po=S.ptrs[o],d0=Math.hypot(old.x-po.x,old.y-po.y),d1=Math.hypot(e.clientX-po.x,e.clientY-po.y);if(d0>5)S.view.zoom=clamp(S.view.zoom*d1/d0,.4,4);}
+  S.ptrs[e.pointerId]={x:e.clientX,y:e.clientY};
+});
+function endPtr(e){delete S.ptrs[e.pointerId];if(!Object.keys(S.ptrs).length)S.drag=null;}
+stage.addEventListener('pointerup',endPtr);stage.addEventListener('pointercancel',endPtr);
+
+window.__aire={S:S,CFG:CFG,start:start,stop:stop,undo:undo,clearAll:clearAll,train:train,startRec:startRec,netValid:netValid,fire:fire,proj3:proj3,exportObj:exportObj,renderCalc:renderCalc,setDim:setDim,featurize:featurize};
+loadData();center3();renderGest();layout();ui();renderTrain();updPen();
 })();
 
 </script>
