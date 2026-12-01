@@ -1,0 +1,629 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dibujar en el aire</title>
+<style>
+:root{
+  color-scheme: light;
+  --bg:#ffffff; --card:#f5f5f3; --text:#191919; --muted:#666666; --line:#dcdcd8; --grid:#e2e2de;
+  --c0:#f47230; --c1:#257de0;
+  --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark){
+  :root{
+    color-scheme: dark;
+    --bg:#191919; --card:#232323; --text:#efefef; --muted:#9c9c9c; --line:#3a3a3a; --grid:#303030;
+    --c0:#e76624; --c1:#338ced;
+  }
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-text-size-adjust:100%}
+main{max-width:640px;margin:0 auto;padding:16px 14px 40px}
+h1{font-size:1.5rem;line-height:1.2;margin:8px 0 6px}
+h2{font-size:1.1rem;margin:0 0 10px;display:flex;align-items:center;gap:8px}
+h3{font-size:.95rem;margin:16px 0 6px}
+.num{display:inline-grid;place-items:center;width:26px;height:26px;border-radius:50%;background:var(--text);color:var(--bg);font-size:.85rem;font-weight:700;flex:none}
+.lead{color:var(--muted);margin:0 0 4px}
+.card{background:var(--card);border-radius:14px;padding:14px;margin:14px 0}
+.note{color:var(--muted);font-size:.88rem;margin:8px 0}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0;align-items:center}
+.chips .lbl{font-size:.85rem;color:var(--muted);margin-right:2px}
+button{font:inherit;cursor:pointer}
+.chip{border:1px solid var(--line);background:var(--bg);color:var(--text);border-radius:999px;padding:6px 14px;min-height:40px}
+.chip[aria-pressed="true"]{background:var(--text);color:var(--bg);border-color:var(--text)}
+canvas{display:block;width:100%;background:var(--bg);border-radius:8px;border:1px solid var(--line)}
+canvas.tile{aspect-ratio:1/1;height:auto;background:#000;border-radius:6px}
+.btns{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}
+.btn{border:1px solid var(--text);background:var(--text);color:var(--bg);border-radius:10px;padding:8px 16px;min-height:44px;font-weight:600}
+.btn.alt{background:var(--bg);color:var(--text)}
+.btn.sm{min-height:40px;padding:6px 14px}
+.btn:disabled{opacity:.4;cursor:default}
+.center{display:flex;justify-content:center}
+.trio{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:10px}
+.trio figure,.tiles figure{margin:0;text-align:center}
+.trio figcaption,.tiles figcaption{font-size:.74rem;color:var(--muted);line-height:1.2;margin-top:4px}
+.kwrap{display:flex;gap:14px;align-items:center;flex-wrap:wrap;margin:8px 0}
+.kgrid{display:grid;grid-template-columns:repeat(3,44px);gap:3px}
+.kc{width:44px;height:44px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--text);font-family:var(--mono);font-weight:700;font-size:1rem;padding:0}
+.kc.p{background:color-mix(in srgb,var(--c1) 55%,var(--bg));color:#fff;border-color:transparent}
+.kc.n{background:color-mix(in srgb,var(--c0) 60%,var(--bg));color:#fff;border-color:transparent}
+.kinfo{flex:1;min-width:150px;font-size:.88rem;color:var(--muted)}
+.calc{background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin-top:10px}
+.step+.step{margin-top:12px}
+.k{font-weight:700;font-size:.9rem}
+.eq{font-family:var(--mono);font-size:.8rem;line-height:1.55;margin-top:2px;overflow-wrap:anywhere}
+.eq b{font-weight:700}
+.mul{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;margin:6px 0;font-family:var(--mono);font-size:.74rem}
+.mul div{border:1px solid var(--line);border-radius:6px;padding:3px 2px;text-align:center;line-height:1.3}
+.mul div b{display:block;font-size:.8rem}
+.stats{display:flex;flex-wrap:wrap;gap:4px 16px;font-size:.9rem;margin:6px 0 6px}
+.stats b{font-family:var(--mono)}
+.legend{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:.82rem;margin:8px 0 2px}
+.sw{display:inline-block;width:18px;height:0;border-top:3px solid;margin-right:5px;vertical-align:3px}
+.sw.d{border-top-style:dashed}
+#acc{height:170px;touch-action:pan-y}
+.tiles{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.pad{max-width:300px;margin:0 auto}
+#draw{aspect-ratio:1/1;touch-action:none;cursor:crosshair;background:#000;height:auto}
+.pair{display:grid;grid-template-columns:96px 1fr 1fr;gap:12px;align-items:start;margin-top:12px}
+.pair>div>.gt{font-weight:600;font-size:.8rem;margin-bottom:2px;white-space:nowrap}
+.verdict .gt{font-weight:600;font-size:.8rem;margin-bottom:2px;display:flex;align-items:center}
+.verdict .big{font-size:2.6rem;line-height:1.05;font-weight:700}
+.verdict .conf{font-size:.8rem;color:var(--muted)}
+.bar{display:grid;grid-template-columns:18px 1fr 48px;align-items:center;gap:8px;min-height:22px}
+.bar .d{font-family:var(--mono);font-size:.85rem;text-align:center}
+.track{display:block;height:11px;background:var(--bg);border:1px solid var(--line);border-radius:6px;overflow:hidden}
+.fill{display:block;height:100%;width:0;background:var(--muted);border-radius:6px}
+.bar.top .fill{background:var(--text)}
+.bar .pv{font-family:var(--mono);font-size:.8rem;text-align:right}
+.tablewrap{overflow:auto;border:1px solid var(--line);border-radius:8px;background:var(--bg);margin-top:6px}
+table{border-collapse:collapse;width:100%;font-family:var(--mono);font-size:.76rem}
+th,td{padding:3px 7px;text-align:right;white-space:nowrap}
+th{border-bottom:1px solid var(--line);font-weight:600}
+td:first-child,th:first-child{text-align:left}
+tr.top td{font-weight:700}
+details{margin-top:10px;font-size:.88rem}
+summary{cursor:pointer;font-weight:600;min-height:32px}
+details p{margin:6px 0;color:var(--muted)}
+sub{font-size:.7em}
+
+details.card>summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:8px;min-height:36px}
+details.card>summary::-webkit-details-marker{display:none}
+details.card>summary h2{margin:0;flex:1}
+details.card>summary::after{content:'▾';color:var(--muted);transition:transform .15s}
+details.card:not([open])>summary::after{transform:rotate(-90deg)}
+details.card[open]>summary{margin-bottom:10px}
+.nav{display:flex;gap:6px;overflow-x:auto;margin:10px 0 0;padding-bottom:2px;scrollbar-width:none}
+.nav a{flex:none;border:1px solid var(--line);background:var(--bg);color:var(--text);border-radius:999px;padding:6px 12px;text-decoration:none;font-size:.88rem;min-height:38px;display:inline-flex;align-items:center}
+.dock{position:fixed;left:0;right:0;bottom:0;z-index:20;background:var(--bg);border-top:1px solid var(--line);padding:8px 12px calc(8px + env(safe-area-inset-bottom))}
+.dock .wrap{max-width:640px;margin:0 auto}
+.dock .in{display:flex;align-items:center;gap:10px}
+.dock .btn{padding:8px 12px}
+.dock .st{flex:1;font-size:.76rem;line-height:1.35;min-width:0}
+.dock .st b{font-family:var(--mono);font-weight:700}
+.dock #btnCfg{min-width:46px;padding:8px 10px}
+.sheet{max-height:50vh;overflow:auto;border-bottom:1px solid var(--line);margin-bottom:8px;padding-bottom:8px;overscroll-behavior:contain}
+.sheet[hidden]{display:none}
+.sheet h3{margin:4px 0 2px}
+.srow{display:grid;grid-template-columns:1.05fr 1fr 54px;align-items:center;gap:8px;min-height:48px}
+.srow label{font-size:.88rem;line-height:1.2}
+.srow label small{display:block;color:var(--muted);font-size:.7rem;line-height:1.15;margin-top:2px}
+.srow output{font-family:var(--mono);font-size:.85rem;text-align:right}
+input[type=range]{width:100%;height:32px;accent-color:var(--text);margin:0}
+.kc.sel{box-shadow:0 0 0 3px var(--text)}
+.wrow{display:grid;grid-template-columns:auto 1fr 52px;align-items:center;gap:8px;margin:6px 0 2px;font-size:.88rem}
+.wrow output{font-family:var(--mono);text-align:right}
+.ptext{text-align:center;font-size:.9rem;margin-top:10px}
+.pos{display:grid;grid-template-columns:1fr 1.7fr 1fr;gap:8px;margin-top:6px}
+@media (pointer:coarse){ .btn.sm{min-height:44px} .chip{min-height:44px} .btn{min-height:46px} }
+
+:root{ --k0:#257de0;--k1:#f47230;--k2:#00b894;--k3:#f2a600;--k4:#ee7fac;--k5:#008a17; --err:#c0392b; }
+@media (prefers-color-scheme: dark){ :root{ --k0:#338ced;--k1:#e76624;--k2:#00a888;--k3:#d28e05;--k4:#e24d8b;--k5:#0aac23; --err:#ec6a5c; } }
+.mic{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.meter{position:relative;flex:1;min-width:120px;height:14px;border:1px solid var(--line);border-radius:7px;background:var(--bg);overflow:hidden}
+.meter .lv{position:absolute;left:0;top:0;bottom:0;width:0;background:var(--c1);transition:width .08s}
+.meter .th{position:absolute;top:0;bottom:0;width:2px;background:var(--text);left:0}
+.status{font-size:.88rem;color:var(--muted);margin:6px 0;min-height:1.2em}
+.status.err{color:var(--err)}
+.recbanner{display:none;background:var(--bg);border:1px solid var(--err);border-radius:10px;padding:8px 12px;margin:8px 0;font-weight:600;font-size:.92rem}
+.recbanner .pb{height:6px;background:var(--line);border-radius:3px;margin-top:6px;overflow:hidden}
+.recbanner .pb>div{height:100%;width:0;background:var(--err)}
+.cls{border:1px solid var(--line);background:var(--bg);border-radius:12px;padding:10px;margin-top:10px}
+.chead{display:flex;align-items:center;gap:8px}
+.dot{display:inline-block;width:14px;height:14px;border-radius:4px;flex:none}
+.cname{flex:1;min-width:0;font:inherit;font-weight:600;border:1px solid var(--line);background:var(--card);color:var(--text);border-radius:8px;padding:6px 8px;min-height:40px}
+.tag{font-size:.75rem;color:var(--muted);border:1px solid var(--line);border-radius:999px;padding:2px 8px}
+.btn.x{min-height:40px;padding:4px 12px}
+.cinfo{font-size:.82rem;color:var(--muted);margin:6px 0 4px}
+canvas.spec{height:64px;border-radius:6px;background:#000}
+canvas.wide{height:110px;background:#000}
+canvas.tlc{height:44px}
+.btn.rec{background:var(--err);border-color:var(--err);color:#fff}
+.btn.stop{background:var(--err);border-color:var(--err);color:#fff}
+.tiles.two{grid-template-columns:repeat(2,1fr)}
+canvas.tile.wide{aspect-ratio:37/22;height:auto}
+.bigw{font-size:2.2rem;line-height:1.1;font-weight:700}
+.conf{font-size:.88rem;color:var(--muted);min-height:1.3em}
+.bar{grid-template-columns:96px 1fr 50px}
+.nmw{display:flex;align-items:center;gap:6px;min-width:0}
+.nmw .nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:.85rem}
+table.cm th,table.cm td{text-align:center;padding:4px 6px}
+table.cm td:first-child,table.cm th:first-child{text-align:left}
+table.cm td.dg{font-weight:700;background:color-mix(in srgb,var(--c1) 22%,transparent)}
+table.cm .nm{display:inline-block;max-width:70px;overflow:hidden;text-overflow:ellipsis;vertical-align:bottom}
+
+[hidden]{display:none!important}
+.hd{max-width:640px;margin:0 auto;padding:10px 14px 0}
+.hd h1{font-size:1.25rem;margin:0}
+.hd .lead{font-size:.85rem;margin:2px 0 6px}
+.top{position:sticky;top:0;z-index:15;background:var(--bg);padding:4px 0 6px;border-bottom:1px solid var(--line)}
+.top .in{max-width:640px;margin:0 auto;padding:0 14px}
+.stagewrap{position:relative;width:100%;height:240px;background:#0c0c0c;border-radius:10px;overflow:hidden}
+#stage{position:absolute;inset:0;width:100%;height:100%;border:0;border-radius:10px;background:transparent}
+#vid{position:absolute;left:-9999px;top:0;width:2px;height:2px;opacity:0;pointer-events:none}
+.empty{position:absolute;inset:0;display:grid;place-items:center;text-align:center;padding:20px;color:#cfcfcf;font-size:.92rem;pointer-events:none}
+.statusl{font-size:.8rem;color:var(--muted);min-height:1.3em;margin:4px 0 2px;line-height:1.3}
+.statusl.err{color:#c0392b;font-weight:600}
+@media (prefers-color-scheme: dark){.statusl.err{color:#ec6a5c}}
+.legend span{display:inline-flex;align-items:center}
+.sw{width:16px;margin-right:4px}
+main{padding-bottom:90px}
+.stats b{font-family:var(--mono)}
+.fb{display:grid;grid-template-columns:62px 1fr 52px;align-items:center;gap:8px;min-height:24px;font-size:.85rem}
+.fb .tr{height:11px;background:var(--bg);border:1px solid var(--line);border-radius:6px;overflow:hidden}
+.fb .tr>i{display:block;height:100%;width:0;border-radius:6px}
+.fb .v{font-family:var(--mono);text-align:right;font-size:.8rem}
+.calc .eq{margin-top:3px}
+.calc .step+.step{margin-top:10px}
+.chip.on{background:var(--text);color:var(--bg);border-color:var(--text)}
+.sheet h3{margin:8px 0 2px;font-size:.88rem}
+.dock .btn{min-width:46px}
+
+.sheet{max-height:42vh}
+
+.sel{font:inherit;border:1px solid var(--line);background:var(--card);color:var(--text);border-radius:8px;padding:6px 8px;min-height:40px;max-width:100%}
+.arow{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0 4px}
+.arow>span{font-size:.85rem;color:var(--muted)}
+.vrow{display:grid;grid-template-columns:1fr;gap:4px;border:1px solid var(--line);background:var(--bg);border-radius:10px;padding:8px 10px;margin:8px 0}
+.vhead{display:flex;align-items:center;gap:8px}
+.vhead .cname{flex:1}
+.vnum{width:70px;font:inherit;font-family:var(--mono);border:1px solid var(--line);background:var(--card);color:var(--text);border-radius:8px;padding:6px 6px;min-height:40px;text-align:right}
+.vbar{display:grid;grid-template-columns:1fr 54px;gap:8px;align-items:center}
+.vbar .track{height:14px}
+.vbar .fill{background:var(--c1)}
+.vbar output{font-family:var(--mono);text-align:right}
+.chead .cname{min-width:0}
+.rec-on{border-color:var(--err)!important;box-shadow:0 0 0 2px var(--err)}
+.dock .in{gap:8px}
+.dock .btn{padding:8px 10px;white-space:nowrap}
+.dock .st{font-size:.7rem}
+.srow .vnum{width:100%}
+.flash{animation:fl .6s}
+@keyframes fl{0%{background:color-mix(in srgb,var(--c1) 35%,var(--bg))}100%{background:transparent}}
+.sw2{width:44px;height:44px;border-radius:50%;border:3px solid var(--line);padding:0}
+.sw2[aria-pressed="true"]{border-color:var(--text);box-shadow:0 0 0 2px var(--bg) inset}
+.chips .lbl{margin-right:4px}
+</style>
+</head>
+<body>
+
+<header class="hd"><h1>Dibujar en el aire</h1>
+  <p class="lead">Escribe y dibuja moviendo la mano frente a la cámara. Una CNN encuentra los puntos de tu mano; la punta de tus dedos es el lápiz.</p></header>
+<div class="top"><div class="in">
+  <div class="stagewrap" id="stageWrap">
+    <canvas id="stage" aria-label="Cámara con tu dibujo en el aire"></canvas>
+    <video id="vid" playsinline muted autoplay></video>
+    <div class="empty" id="empty">Pulsa ▶ Cámara y permite la cámara.<br><small>La primera vez descarga el modelo de la mano (unos pocos MB).</small></div>
+  </div>
+  <div class="statusl" id="statusl"></div>
+  <nav class="nav" aria-label="Secciones"><a href="#cDraw">1 Dibujo</a><a href="#cPen">2 Lápiz</a><a href="#cCalc">3 Cálculo</a><a href="#cHelp">Ayuda</a></nav>
+</div></div>
+
+<main>
+  <details class="card" id="cDraw" open>
+    <summary><h2>1 · Dibujo</h2></summary>
+    <p class="note" style="margin-top:0" id="howto"></p>
+    <div class="chips" id="colors" aria-label="Color del lápiz"></div>
+    <div class="chips"><span class="lbl">Fondo</span><button class="chip" type="button" data-bg="cam">Cámara</button><button class="chip" type="button" data-bg="white">Blanco</button><button class="chip" type="button" data-bg="black">Negro</button></div>
+    <div class="btns"><button class="btn alt" id="btnUndo" type="button">↶ Deshacer</button><button class="btn alt" id="btnClear" type="button">🗑 Borrar todo</button><button class="btn" id="btnSave" type="button">💾 Guardar imagen</button></div>
+    <p class="note">También puedes elegir color, deshacer o borrar sin tocar el celular: lleva el lápiz a la barra de arriba del recuadro y espera un instante sobre el botón.</p>
+  </details>
+
+  <details class="card" id="cPen" open>
+    <summary><h2>2 · Cómo se mueve el lápiz</h2></summary>
+    <div class="stats" id="pStats"></div>
+    <div class="vbar" style="margin:8px 0"><span class="track"><span class="fill" id="pinchFill"></span></span><output id="pinchOut"></output></div>
+    <p class="note" id="pinchNote"></p>
+  </details>
+
+  <details class="card" id="cCalc">
+    <summary><h2>3 · Cálculo paso a paso</h2></summary>
+    <p class="note" style="margin-top:0">Con la mano frente a la cámara, aquí ves cómo se calcula cada punto del trazo.</p>
+    <div class="calc" id="calc"><span class="note">Inicia la cámara y muestra la mano.</span></div>
+  </details>
+
+  <details class="card" id="cHelp">
+    <summary><h2>Cómo funciona</h2></summary>
+    <div class="step"><span class="k">① La cámara da 21 puntos</span><div class="eq" style="font-family:inherit">La CNN de MediaPipe (ya entrenada) encuentra los 21 puntos de tu mano.</div></div>
+    <div class="step"><span class="k">② ¿Lápiz abajo o arriba?</span><div class="eq" style="font-family:inherit">Con «pinza», se mide qué tan juntos están el pulgar y el índice, dividido entre el tamaño de la mano (así no importa la distancia a la cámara). Hay dos umbrales distintos, uno para bajar y otro para subir, para que no parpadee.</div></div>
+    <div class="step"><span class="k">③ Quitar el temblor</span><div class="eq" style="font-family:inherit">Los puntos de la cámara tiemblan un poquito. Se suaviza con un filtro que suaviza mucho cuando mueves lento (el temblor) y casi nada cuando mueves rápido (para no atrasarse).</div></div>
+    <div class="step"><span class="k">④ Del punto al trazo</span><div class="eq" style="font-family:inherit">Con el lápiz abajo, cada punto suavizado se agrega al trazo y se une con curvas. Los trazos se guardan relativos al recuadro, no a los píxeles.</div></div>
+    <p class="note">Un «índice estirado» también puede ser el lápiz (en ⚙ cambia el modo). El dibujo no se guarda al cerrar la página: usa «Guardar imagen» antes.</p>
+  </details>
+</main>
+
+<div class="dock" id="dock"><div class="wrap">
+  <div class="sheet" id="sheet" hidden role="region" aria-label="Ajustes y parámetros"></div>
+  <div class="in">
+    <button class="btn" id="btnGo" type="button">▶ Cámara</button>
+    <button class="btn alt" id="btnFlip" type="button" aria-label="Cambiar de cámara" title="Cambiar de cámara">🔄</button>
+    <button class="btn alt" id="btnUndo2" type="button" aria-label="Deshacer">↶</button>
+    <div class="st" id="dockSt"></div>
+    <button class="btn alt" id="btnCfg" type="button" aria-expanded="false" aria-controls="sheet" aria-label="Ajustes y parámetros" title="Ajustes">⚙</button>
+  </div>
+</div></div>
+<script>
+(function(){
+'use strict';
+function $(id){return document.getElementById(id);}
+function clamp(v,a,b){return v<a?a:(v>b?b:v);}
+var Q=new URLSearchParams(location.search);
+var LIBS=Q.get('lib')?[Q.get('lib')]:['https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.2.3','https://unpkg.com/@mediapipe/tasks-vision@1.2.3'];
+var HAND_URL=Q.get('hand')||'https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task';
+var COLS=['#e5484d','#257de0','#2fb344','#f2a600','#a678f0','ink'];
+var BARH=48;                  /* alto de la barra de botones sobre el recuadro (px) */
+var BTN=[{k:'c0'},{k:'c1'},{k:'c2'},{k:'c3'},{k:'c4'},{k:'c5'},{k:'undo'},{k:'clear'}];
+var BONES=[[0,1],[1,2],[2,3],[3,4],[0,5],[5,6],[6,7],[7,8],[9,10],[10,11],[11,12],[13,14],[14,15],[15,16],[17,18],[18,19],[19,20],[5,9],[9,13],[13,17],[0,17]];
+
+/* ---------- ajustes ---------- */
+var DEF={mode:'pinza',smooth:.6,width:6,pinch:.28,conf:.5,res:480,cam:'user',skel:true,bar:true,gpu:true,bg:'cam',color:0};
+var CFG={};(function(){var k,sv={};try{sv=JSON.parse(localStorage.getItem('aire.cfg')||'{}');}catch(e){}for(k in DEF)CFG[k]=(k in sv)?sv[k]:DEF[k];})();
+function saveCfg(){try{localStorage.setItem('aire.cfg',JSON.stringify(CFG));}catch(e){}}
+var MODES=[['pinza','Lápiz: pinza (pulgar + índice juntos)'],['indice','Lápiz: índice estirado, otros dedos doblados']];
+var TOG=[['skel','Dibujar la mano'],['bar','Barra de botones en pantalla'],['gpu','Usar GPU']];
+var SPEC=[
+ {k:'smooth',label:'Suavizado del trazo',hint:'Más = menos temblor, un poco más de retraso',min:0,max:1,step:.05,fmt:function(v){return Math.round(v*100)+' %';}},
+ {k:'width',label:'Grosor del lápiz',hint:'Del trazo nuevo',min:2,max:16,step:1,fmt:function(v){return v+' px';}},
+ {k:'pinch',label:'Sensibilidad de la pinza',hint:'Más = se activa con los dedos más separados',min:.15,max:.5,step:.01,fmt:function(v){return v.toFixed(2);}},
+ {k:'conf',label:'Confianza al detectar la mano',hint:'Más alto = menos falsos',min:.3,max:.9,step:.05,fmt:function(v){return v.toFixed(2);},live:true},
+ {k:'res',label:'Resolución de cámara ↻',hint:'Menor = más fluido',min:360,max:720,step:120,fmt:function(v){return v+'p';},restartCam:true}
+];
+
+/* ---------- estado ---------- */
+var S={running:false,starting:false,mod:null,fs:null,hand:null,stream:null,raf:0,lastT:-1,fake:null,vw:640,vh:480,
+  hand_:null,lastHand:0,fps:0,fpsN:0,fpsT:0,uiT:0,calcT:0,
+  fx:null,fy:null,pt:null,down:false,cur:null,strokes:[],calc:null,
+  dwell:{k:null,t:0,done:false},flash:'',flashT:0,rect:{dx:0,dy:0,dw:300,dh:240}};
+var vid=$('vid'),stage=$('stage'),ctx=stage.getContext('2d'),wrap=$('stageWrap');
+var DPR=Math.min(2,window.devicePixelRatio||1),CW=300,CH=240;
+function mirror(){return CFG.cam==='user';}
+function inkColor(c){return c==='ink'?(CFG.bg==='white'?'#111111':'#ffffff'):c;}
+
+/* ---------- filtro One Euro (suaviza lento, no atrasa rápido) ---------- */
+function lp(a,x,p){return p+a*(x-p);}
+function alphaOf(cut,dt){var tau=1/(2*Math.PI*cut);return 1/(1+tau/dt);}
+function euro(st,x,dt,minCut,beta){
+  if(!st.init){st.init=true;st.xp=x;st.dx=0;return {x:x,a:1,cut:minCut,v:0,raw:x,prev:x};}
+  var dxr=(x-st.xp)/dt,ad=alphaOf(1,dt);st.dx=lp(ad,dxr,st.dx);
+  var cut=minCut+beta*Math.abs(st.dx),a=alphaOf(cut,dt),xh=lp(a,x,st.xp),prev=st.xp;st.xp=xh;
+  return {x:xh,a:a,cut:cut,v:st.dx,raw:x,prev:prev};
+}
+function minCutOf(){return .15+4*(1-CFG.smooth);}
+var BETA=12;
+
+/* ---------- geometría de la mano ---------- */
+function angle3(a,b,c){
+  var u=[a.x-b.x,a.y-b.y,a.z-b.z],v=[c.x-b.x,c.y-b.y,c.z-b.z],dot=u[0]*v[0]+u[1]*v[1]+u[2]*v[2],nu=Math.hypot(u[0],u[1],u[2]),nv=Math.hypot(v[0],v[1],v[2]);
+  return Math.acos(nu*nv>0?clamp(dot/(nu*nv),-1,1):1)*180/Math.PI;
+}
+function dist3(a,b){return Math.hypot(a.x-b.x,a.y-b.y,a.z-b.z);}
+
+/* ---------- biblioteca, modelo y cámara ---------- */
+function withTimeout(p,ms,msg){return new Promise(function(ok,ko){var t=setTimeout(function(){ko(new Error(msg));},ms);p.then(function(v){clearTimeout(t);ok(v);},function(e){clearTimeout(t);ko(e);});});}
+async function loadLib(){
+  if(S.mod)return;var err=null,i;
+  for(i=0;i<LIBS.length;i++){
+    try{var mod=await withTimeout(import(LIBS[i]+'/vision_bundle.mjs'),25000,'tiempo agotado');
+      S.fs=await withTimeout(mod.FilesetResolver.forVisionTasks(LIBS[i]+'/wasm'),25000,'tiempo agotado');S.mod=mod;return;}catch(e){err=e;}
+  }
+  throw new Error('No pude cargar la biblioteca de visión ('+(err&&err.message)+')');
+}
+function handOpts(){return {numHands:1,minHandDetectionConfidence:CFG.conf,minHandPresenceConfidence:CFG.conf,minTrackingConfidence:CFG.conf};}
+async function mkHand(){
+  var opts=handOpts();opts.runningMode='VIDEO';
+  try{opts.baseOptions={modelAssetPath:HAND_URL,delegate:CFG.gpu?'GPU':'CPU'};return await withTimeout(S.mod.HandLandmarker.createFromOptions(S.fs,opts),60000,'tiempo agotado cargando el modelo');}
+  catch(e){if(!CFG.gpu)throw e;opts.baseOptions={modelAssetPath:HAND_URL,delegate:'CPU'};return await withTimeout(S.mod.HandLandmarker.createFromOptions(S.fs,opts),60000,'tiempo agotado cargando el modelo');}
+}
+function camConstraints(){var h=CFG.res;return {audio:false,video:{facingMode:{ideal:CFG.cam==='user'?'user':'environment'},width:{ideal:Math.round(h*4/3)},height:{ideal:h}}};}
+async function openCam(){
+  closeCam();
+  var st=await navigator.mediaDevices.getUserMedia(camConstraints());
+  S.stream=st;vid.srcObject=st;
+  st.getVideoTracks().forEach(function(t){t.onended=function(){if(S.stream===st)stop('La cámara se detuvo.');};});
+  await vid.play();
+  await new Promise(function(r){if(vid.videoWidth)r();else vid.onloadedmetadata=function(){r();};});
+  S.vw=vid.videoWidth;S.vh=vid.videoHeight;S.lastT=-1;S.hand_=null;layout();
+}
+function closeCam(){if(S.stream){S.stream.getTracks().forEach(function(t){t.onended=null;t.stop();});S.stream=null;}vid.srcObject=null;}
+function camError(e){
+  var n=e&&e.name;
+  if(n==='NotAllowedError'||n==='SecurityError')return 'No hay permiso de cámara. En Brave/Chrome toca el candado junto a la dirección → Permisos → Cámara → Permitir, y recarga.';
+  if(n==='NotFoundError'||n==='OverconstrainedError')return 'No encontré esa cámara en este dispositivo.';
+  if(n==='NotReadableError')return 'La cámara está en uso por otra app. Ciérrala e intenta de nuevo.';
+  if(!window.isSecureContext)return 'La cámara solo funciona con https (usa la dirección de GitHub Pages).';
+  return 'No pude abrir la cámara ('+(e&&e.message||n)+').';
+}
+async function start(){
+  if(S.running||S.starting)return;
+  S.starting=true;setErr('');ui();
+  try{
+    if(!S.fake&&!(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia))throw {cam:{name:'SecurityError'}};
+    setMsg('Pidiendo la cámara…');
+    var camP=openCam().catch(function(e){throw {cam:e};});
+    var modP=(async function(){if(S.fake)return;await loadLib();if(!S.hand){setMsg('Cargando el modelo de la mano…');S.hand=await mkHand();}})().catch(function(e){throw {mod:e};});
+    await Promise.all([camP,modP]);
+    S.running=true;S.starting=false;$('empty').hidden=true;cancelAnimationFrame(S.raf);S.raf=requestAnimationFrame(loop);
+    setMsg(howtoShort());ui();
+  }catch(e){
+    closeCam();S.starting=false;S.running=false;
+    if(e&&e.cam!==undefined)setErr(camError(e.cam));
+    else setErr('No pude cargar el modelo: '+((e&&e.mod&&e.mod.message)||(e&&e.message)||'error')+'. Revisa tu conexión a internet e intenta otra vez.');
+    ui();
+  }
+}
+function stop(msg){
+  S.running=false;S.starting=false;cancelAnimationFrame(S.raf);closeCam();S.hand_=null;endStroke();S.fx=S.fy=null;S.down=false;
+  ctx.setTransform(1,0,0,1,0,0);ctx.clearRect(0,0,stage.width,stage.height);$('empty').hidden=false;setMsg(msg||'Cámara apagada.');ui();
+}
+async function flipCam(){
+  CFG.cam=CFG.cam==='user'?'environment':'user';saveCfg();
+  if(!S.running){ui();return;}
+  try{await openCam();setErr('');}catch(e){CFG.cam=CFG.cam==='user'?'environment':'user';saveCfg();setErr(camError(e));try{await openCam();}catch(e2){stop(camError(e2));}}
+  ui();
+}
+function howtoShort(){return CFG.mode==='pinza'?'Junta pulgar e índice para dibujar; sepáralos para mover sin dibujar.':'Estira el índice y dobla los demás dedos para dibujar; abre la mano para mover sin dibujar.';}
+
+/* ---------- trazos ---------- */
+function endStroke(){
+  if(S.cur){if(S.cur.pts.length<1)S.strokes.pop();S.cur=null;}
+}
+function startStroke(u,v){
+  var s={c:COLS[CFG.color],w:CFG.width/Math.max(120,S.rect.dw),pts:[{x:u,y:v}]};S.strokes.push(s);S.cur=s;
+}
+function undo(){endStroke();S.strokes.pop();updPen();}
+function clearAll(){endStroke();S.strokes=[];updPen();}
+function strokeLen(s){var L=0,i;for(i=1;i<s.pts.length;i++)L+=Math.hypot(s.pts[i].x-s.pts[i-1].x,(s.pts[i].y-s.pts[i-1].y)*S.rect.dh/S.rect.dw);return L;}
+
+/* ---------- detección y lápiz ---------- */
+function detect(now){
+  var h=null,res=null;
+  if(S.fake){var f=S.fake(now);if(f)h={lm:f.landmarks,wl:f.worldLandmarks};}
+  else if(S.hand){
+    try{res=S.hand.detectForVideo(vid,now);}catch(e){res=null;}
+    if(res&&res.landmarks&&res.landmarks[0])h={lm:res.landmarks[0],wl:res.worldLandmarks[0]};
+  }
+  S.fpsN++;if(now-S.fpsT>1000){S.fps=S.fpsN*1000/(now-S.fpsT);S.fpsN=0;S.fpsT=now;}
+  if(!h){
+    if(S.hand_&&now-S.lastHand>300){S.hand_=null;S.fx=S.fy=null;if(S.down){S.down=false;endStroke();}S.calc=null;}
+    return;
+  }
+  var dt=S.lastHand?clamp((now-S.lastHand)/1000,.008,.1):.033;
+  if(!S.hand_||now-S.lastHand>300){S.fx={};S.fy={};}
+  S.lastHand=now;S.hand_={lm:h.lm,wl:h.wl};
+  var lm=h.lm,wl=h.wl,mir=mirror(),i,P;
+  var size=dist3(wl[0],wl[9])||1,dp=dist3(wl[4],wl[8]),r=dp/size;
+  if(CFG.mode==='pinza')P={x:(lm[4].x+lm[8].x)/2,y:(lm[4].y+lm[8].y)/2};else P={x:lm[8].x,y:lm[8].y};
+  var u=mir?1-P.x:P.x,v=P.y;
+  var mc=minCutOf(),ex=euro(S.fx,u,dt,mc,BETA),ey=euro(S.fy,v,dt,mc,BETA);
+  var pt={x:ex.x,y:ey.x};S.pt=pt;
+  /* ¿lápiz abajo? con histéresis */
+  var want=S.down,info={};
+  if(CFG.mode==='pinza'){
+    var on=CFG.pinch,off=CFG.pinch+.12;info={r:r,on:on,off:off,d:dp,size:size};
+    if(!S.down&&r<on)want=true;else if(S.down&&r>off)want=false;
+  }else{
+    var ai=angle3(wl[5],wl[6],wl[7]),am=angle3(wl[9],wl[10],wl[11]),ar=angle3(wl[13],wl[14],wl[15]);info={ai:ai,am:am,ar:ar};
+    if(!S.down&&ai>155&&am<135&&ar<135)want=true;else if(S.down&&(ai<140||am>150))want=false;
+  }
+  var R=S.rect,inBar=CFG.bar&&pt.y*R.dh<BARH;
+  if(inBar)want=false;
+  if(want&&!S.down){S.down=true;startStroke(pt.x,pt.y);}
+  else if(!want&&S.down){S.down=false;endStroke();}
+  if(S.down&&S.cur){var last=S.cur.pts[S.cur.pts.length-1];if(Math.hypot((pt.x-last.x)*R.dw,(pt.y-last.y)*R.dh)>1.5)S.cur.pts.push({x:pt.x,y:pt.y});}
+  S.calc={P:P,u:u,v:v,ex:ex,ey:ey,dt:dt,info:info,down:S.down,inBar:inBar,mir:mir,mc:mc};
+  tickDwell(now,pt,inBar);
+}
+/* barra de botones: esperar sobre un botón para activarlo */
+function btnRect(k){var R=S.rect,w=R.dw/BTN.length;return {x:R.dx+w*k,w:w};}
+function tickDwell(now,pt,inBar){
+  var D=S.dwell,R=S.rect,px=R.dx+pt.x*R.dw,k=-1,i;
+  if(inBar){for(i=0;i<BTN.length;i++){var b=btnRect(i);if(px>=b.x&&px<b.x+b.w){k=i;break;}}}
+  if(k<0){D.k=null;D.done=false;return;}
+  if(D.k!==k){D.k=k;D.t=now;D.done=false;return;}
+  var need=BTN[k].k==='clear'?1100:600;
+  if(!D.done&&now-D.t>=need){D.done=true;pressBtn(BTN[k].k);}
+}
+function pressBtn(k){
+  if(k.charAt(0)==='c'&&k.length===2){CFG.color=+k.charAt(1);saveCfg();flash('Color elegido');renderColors();}
+  else if(k==='undo'){undo();flash('Deshecho');}
+  else if(k==='clear'){clearAll();flash('Dibujo borrado');}
+}
+function flash(t){S.flash=t;S.flashT=performance.now();}
+
+/* ---------- dibujo ---------- */
+function layout(){
+  CW=Math.max(120,wrap.clientWidth);var ratio=S.vh/S.vw||.75;
+  CH=Math.max(180,Math.round(Math.min(CW*ratio,window.innerHeight*.42)));wrap.style.height=CH+'px';
+  stage.width=Math.round(CW*DPR);stage.height=Math.round(CH*DPR);fitDock();
+}
+function computeRect(){var s=Math.min(CW/S.vw,CH/S.vh),dw=S.vw*s,dh=S.vh*s;S.rect={dx:(CW-dw)/2,dy:(CH-dh)/2,dw:dw,dh:dh,s:s};}
+function drawStrokes(g,R,k,cs){
+  g.lineCap='round';g.lineJoin='round';
+  S.strokes.forEach(function(s){
+    g.strokeStyle=cs(s.c);g.fillStyle=cs(s.c);g.lineWidth=Math.max(1,s.w*R.dw*k);
+    var P=s.pts;
+    if(P.length===1){g.beginPath();g.arc(R.dx+P[0].x*R.dw,R.dy+P[0].y*R.dh,g.lineWidth/2,0,6.2832);g.fill();return;}
+    g.beginPath();g.moveTo(R.dx+P[0].x*R.dw,R.dy+P[0].y*R.dh);
+    for(var i=1;i<P.length-1;i++){var mx=(P[i].x+P[i+1].x)/2,my=(P[i].y+P[i+1].y)/2;g.quadraticCurveTo(R.dx+P[i].x*R.dw,R.dy+P[i].y*R.dh,R.dx+mx*R.dw,R.dy+my*R.dh);}
+    var L=P[P.length-1];g.lineTo(R.dx+L.x*R.dw,R.dy+L.y*R.dh);g.stroke();
+  });
+}
+function icon(k){return k==='undo'?'↶':(k==='clear'?'🗑':'');}
+function render(){
+  var now=performance.now();computeRect();var R=S.rect,mir=mirror();
+  ctx.setTransform(DPR,0,0,DPR,0,0);ctx.clearRect(0,0,CW,CH);ctx.fillStyle='#0c0c0c';ctx.fillRect(0,0,CW,CH);
+  if(CFG.bg==='white'){ctx.fillStyle='#ffffff';ctx.fillRect(R.dx,R.dy,R.dw,R.dh);}
+  else if(CFG.bg==='black'){ctx.fillStyle='#000000';ctx.fillRect(R.dx,R.dy,R.dw,R.dh);}
+  else if(vid.readyState>=2&&vid.videoWidth){ctx.save();if(mir){ctx.translate(CW,0);ctx.scale(-1,1);}ctx.drawImage(vid,R.dx,R.dy,R.dw,R.dh);ctx.restore();}
+  else if(S.fake){ctx.fillStyle='#223';ctx.fillRect(R.dx,R.dy,R.dw,R.dh);}
+  drawStrokes(ctx,R,1,inkColor);
+  var h=S.hand_;
+  if(h&&CFG.skel){
+    ctx.lineCap='round';ctx.strokeStyle='rgba(255,255,255,.55)';ctx.lineWidth=2;ctx.beginPath();
+    BONES.forEach(function(b){var p=h.lm[b[0]],q=h.lm[b[1]];ctx.moveTo(R.dx+(mir?1-p.x:p.x)*R.dw,R.dy+p.y*R.dh);ctx.lineTo(R.dx+(mir?1-q.x:q.x)*R.dw,R.dy+q.y*R.dh);});ctx.stroke();
+  }
+  /* barra de botones */
+  if(CFG.bar){
+    ctx.fillStyle='rgba(0,0,0,.45)';ctx.fillRect(R.dx,R.dy,R.dw,BARH);
+    BTN.forEach(function(b,i){
+      var r=btnRect(i),cx=r.x+r.w/2,cy=R.dy+BARH/2,sel=b.k.length===2&&b.k.charAt(0)==='c'&&+b.k.charAt(1)===CFG.color;
+      if(b.k.charAt(0)==='c'&&b.k.length===2){ctx.fillStyle=inkColor(COLS[+b.k.charAt(1)]);ctx.beginPath();ctx.arc(cx,cy,12,0,6.2832);ctx.fill();ctx.strokeStyle=sel?'#fff':'rgba(255,255,255,.4)';ctx.lineWidth=sel?3:1.5;ctx.stroke();}
+      else{ctx.font='20px system-ui,sans-serif';ctx.textAlign='center';ctx.fillStyle='#fff';ctx.fillText(icon(b.k),cx,cy+7);ctx.textAlign='left';}
+      if(S.dwell.k===i&&!S.dwell.done){var need=b.k==='clear'?1100:600,fr=clamp((now-S.dwell.t)/need,0,1);ctx.strokeStyle='#9dffb0';ctx.lineWidth=3;ctx.beginPath();ctx.arc(cx,cy,18,-1.5708,-1.5708+6.2832*fr);ctx.stroke();}
+    });
+  }
+  /* cursor */
+  if(S.pt&&h){
+    var cx2=R.dx+S.pt.x*R.dw,cy2=R.dy+S.pt.y*R.dh,col=inkColor(COLS[CFG.color]);
+    ctx.lineWidth=2.5;ctx.strokeStyle='#fff';ctx.beginPath();ctx.arc(cx2,cy2,S.down?CFG.width/2+3:10,0,6.2832);
+    if(S.down){ctx.fillStyle=col;ctx.fill();}ctx.stroke();
+    if(!S.down){ctx.strokeStyle=col;ctx.lineWidth=2;ctx.beginPath();ctx.arc(cx2,cy2,6,0,6.2832);ctx.stroke();}
+  }
+  if(!h&&S.running){ctx.font='700 14px system-ui,sans-serif';ctx.textAlign='center';ctx.lineWidth=4;ctx.strokeStyle='rgba(0,0,0,.8)';ctx.fillStyle='#fff';ctx.strokeText('Muestra tu mano',CW/2,CH-12);ctx.fillText('Muestra tu mano',CW/2,CH-12);ctx.textAlign='left';}
+  if(now-S.flashT<1200&&S.flash){ctx.font='700 14px system-ui,sans-serif';ctx.textAlign='center';ctx.lineWidth=4;ctx.strokeStyle='rgba(0,0,0,.8)';ctx.fillStyle='#9dffb0';ctx.strokeText('✓ '+S.flash,CW/2,R.dy+BARH+22);ctx.fillText('✓ '+S.flash,CW/2,R.dy+BARH+22);ctx.textAlign='left';}
+}
+function savePNG(){
+  var R=S.rect,k=Math.min(2,1080/Math.max(1,R.dw)),W=Math.round(R.dw*k),H=Math.round(R.dh*k),c=document.createElement('canvas');c.width=W;c.height=H;
+  var g=c.getContext('2d');
+  if(CFG.bg==='white'){g.fillStyle='#fff';g.fillRect(0,0,W,H);}
+  else if(CFG.bg==='black'){g.fillStyle='#000';g.fillRect(0,0,W,H);}
+  else{g.fillStyle='#111';g.fillRect(0,0,W,H);if(vid.readyState>=2&&vid.videoWidth){g.save();if(mirror()){g.translate(W,0);g.scale(-1,1);}g.drawImage(vid,0,0,W,H);g.restore();}}
+  drawStrokes(g,{dx:0,dy:0,dw:W,dh:H},k*R.dw/W,inkColor);
+  c.toBlob(function(b){
+    if(!b){setErr('No pude crear la imagen.');return;}
+    var a=document.createElement('a'),d=new Date(),p=function(n){return (n<10?'0':'')+n;};
+    a.href=URL.createObjectURL(b);a.download='dibujo-'+p(d.getHours())+p(d.getMinutes())+p(d.getSeconds())+'.png';document.body.appendChild(a);a.click();a.remove();setTimeout(function(){URL.revokeObjectURL(a.href);},4000);
+    setMsg('Imagen guardada (Descargas).');
+  },'image/png');
+}
+
+/* ---------- paneles ---------- */
+function fmt(v,d){return (v<0?'−':'')+Math.abs(v).toFixed(d==null?2:d);}
+function updPen(){
+  var n=S.strokes.length,pts=0;S.strokes.forEach(function(s){pts+=s.pts.length;});
+  var c=S.calc;
+  $('pStats').innerHTML='Lápiz: <b>'+(S.hand_?(S.down?'ABAJO (dibuja)':'ARRIBA (mueve)'):'sin mano')+'</b> · Trazos: <b>'+n+'</b> · Puntos: <b>'+pts+'</b>'+(c?' · Velocidad: <b>'+fmt(Math.hypot(c.ex.v,c.ey.v),2)+'</b> recuadros/s':'');
+  var f=$('pinchFill'),o=$('pinchOut'),nt=$('pinchNote');
+  if(CFG.mode==='pinza'){
+    var r=c&&c.info.r!=null?c.info.r:null;
+    f.style.width=(r==null?0:clamp(r/1,0,1)*100).toFixed(0)+'%';o.textContent=r==null?'—':r.toFixed(2);
+    nt.textContent='Pinza = distancia pulgar–índice ÷ tamaño de la mano. Baja el lápiz cuando es menor que '+CFG.pinch.toFixed(2)+' y lo sube cuando pasa de '+(CFG.pinch+.12).toFixed(2)+'.';
+  }else{
+    var ai=c&&c.info.ai!=null?c.info.ai:null;
+    f.style.width=(ai==null?0:clamp(ai/180,0,1)*100).toFixed(0)+'%';o.textContent=ai==null?'—':ai.toFixed(0)+'°';
+    nt.textContent='Barra = qué tan estirado está tu índice (180° = recto). Dibuja cuando el índice está estirado y el medio y el anular doblados.';
+  }
+}
+function renderCalc(){
+  var el=$('calc'),c=S.calc;if(!c){el.innerHTML='<span class="note">Muestra la mano a la cámara.</span>';return;}
+  var R=S.rect,P=c.P,info=c.info,h='';
+  var pinza=CFG.mode==='pinza';
+  h+='<div class="step"><span class="k">① El punto del lápiz</span><div class="eq">'+(pinza?'punta pulgar (4) y punta índice (8)<br>P = ((x₄+x₈)/2, (y₄+y₈)/2) = <b>('+fmt(P.x,3)+', '+fmt(P.y,3)+')</b>':'punta del índice (8): P = <b>('+fmt(P.x,3)+', '+fmt(P.y,3)+')</b>')+'<br>(0 a 1 dentro de la imagen de la cámara)</div></div>';
+  h+='<div class="step"><span class="k">② ¿Lápiz abajo o arriba?</span><div class="eq">'+(pinza?
+    'distancia pulgar–índice d = <b>'+fmt(info.d*100,1)+' cm</b>; tamaño de la mano s = |muñeca−punto 9| = <b>'+fmt(info.size*100,1)+' cm</b><br>pinza = d ÷ s = <b>'+fmt(info.r,2)+'</b><br>bajar si &lt; '+fmt(info.on,2)+'; subir si &gt; '+fmt(info.off,2)+' → '+(c.inBar?'<b>en la barra: no dibuja</b>':'<b>'+(c.down?'ABAJO':'ARRIBA')+'</b>'):
+    'ángulo del índice = <b>'+fmt(info.ai,0)+'°</b>, medio = <b>'+fmt(info.am,0)+'°</b>, anular = <b>'+fmt(info.ar,0)+'°</b><br>abajo si índice &gt; 155° y los otros &lt; 135° → '+(c.inBar?'<b>en la barra: no dibuja</b>':'<b>'+(c.down?'ABAJO':'ARRIBA')+'</b>'))+'</div></div>';
+  var x=c.ex;
+  h+='<div class="step"><span class="k">③ Quitar el temblor (filtro)</span><div class="eq">'+(c.mir?'cámara frontal = espejo: u = 1 − x = <b>'+fmt(c.u,3)+'</b><br>':'u = x = <b>'+fmt(c.u,3)+'</b><br>')+
+    'velocidad |v| = '+fmt(Math.abs(x.v),2)+' recuadros/s<br>frecuencia de corte f = f<sub>mín</sub> + β·|v| = '+fmt(c.mc,2)+' + '+BETA+'·'+fmt(Math.abs(x.v),2)+' = <b>'+fmt(x.cut,2)+' Hz</b><br>α = 1 ÷ (1 + τ/Δt) con τ = 1/(2π·f) y Δt = '+fmt(c.dt*1000,0)+' ms → <b>α = '+fmt(x.a,2)+'</b><br>u<sub>suave</sub> = u<sub>ant</sub> + α·(u − u<sub>ant</sub>) = '+fmt(x.prev,3)+' + '+fmt(x.a,2)+'·('+fmt(x.raw,3)+' − '+fmt(x.prev,3)+') = <b>'+fmt(x.x,3)+'</b></div></div>';
+  h+='<div class="step"><span class="k">④ A la pantalla</span><div class="eq">píxel x = x₀ + u·ancho = '+fmt(R.dx,0)+' + '+fmt(x.x,3)+'·'+fmt(R.dw,0)+' = <b>'+fmt(R.dx+x.x*R.dw,0)+'</b><br>píxel y = y₀ + v·alto = '+fmt(R.dy,0)+' + '+fmt(c.ey.x,3)+'·'+fmt(R.dh,0)+' = <b>'+fmt(R.dy+c.ey.x*R.dh,0)+'</b></div></div>';
+  var s=S.cur||S.strokes[S.strokes.length-1];
+  h+='<div class="step"><span class="k">⑤ El trazo</span><div class="eq">trazos: <b>'+S.strokes.length+'</b>'+(s?' · trazo actual: <b>'+s.pts.length+'</b> puntos, largo ≈ '+fmt(strokeLen(s),2)+' anchos del recuadro':'')+'<br>los puntos se unen con curvas suaves (curva cuadrática entre puntos medios)</div></div>';
+  el.innerHTML=h;
+}
+function renderColors(){
+  $('colors').innerHTML='<span class="lbl">Color</span>'+COLS.map(function(c,i){return '<button class="chip sw2" type="button" data-col="'+i+'" aria-pressed="'+(CFG.color===i?'true':'false')+'" aria-label="Color '+(i+1)+'" style="background:'+(c==='ink'?(CFG.bg==='white'?'#111':'#fff'):c)+'"></button>';}).join('');
+  document.querySelectorAll('[data-bg]').forEach(function(b){b.setAttribute('aria-pressed',b.dataset.bg===CFG.bg?'true':'false');});
+}
+
+/* ---------- bucle ---------- */
+function loop(){
+  S.raf=requestAnimationFrame(loop);
+  if(!S.running||document.hidden)return;
+  var now=performance.now();
+  if(vid.readyState>=2&&vid.videoWidth){
+    if(vid.videoWidth!==S.vw||vid.videoHeight!==S.vh){S.vw=vid.videoWidth;S.vh=vid.videoHeight;layout();}
+    if(S.fake)detect(now);else if(vid.currentTime!==S.lastT){S.lastT=vid.currentTime;detect(now);}
+  }else if(S.fake)detect(now);
+  render();
+  if(now-S.uiT>200){S.uiT=now;updLive(now);}
+}
+function updLive(now){
+  $('dockSt').innerHTML=S.running?('<b>'+S.fps.toFixed(0)+'</b> fps<br>'+(S.hand_?(S.down?'dibujando':'mano sí'):'sin mano')):(S.starting?'Cargando…':'');
+  updPen();
+  if($('cCalc').open&&now-S.calcT>200){S.calcT=now;renderCalc();}
+}
+
+/* ---------- interfaz ---------- */
+function setMsg(t){var e=$('statusl');e.className='statusl';e.textContent=t;}
+function setErr(t){var e=$('statusl');if(t){e.className='statusl err';e.textContent=t;}else if(e.classList.contains('err')){e.className='statusl';e.textContent='';}}
+function fitDock(){document.querySelector('main').style.paddingBottom=($('dock').offsetHeight+18)+'px';}
+function ui(){
+  var b=$('btnGo');b.textContent=S.running?'■ Cámara':(S.starting?'Cargando…':'▶ Cámara');b.className=S.running?'btn stop':'btn';b.disabled=S.starting;
+  $('btnFlip').title=mirror()?'Ahora: frontal (toca para la trasera)':'Ahora: trasera (toca para la frontal)';
+  TOG.forEach(function(t){var e=$('tg_'+t[0]);if(e)e.setAttribute('aria-pressed',CFG[t[0]]?'true':'false');});
+  MODES.forEach(function(m){var e=$('md_'+m[0]);if(e)e.setAttribute('aria-pressed',CFG.mode===m[0]?'true':'false');});
+  SPEC.forEach(function(sp){$('cf_'+sp.k).value=CFG[sp.k];$('cfo_'+sp.k).textContent=sp.fmt(CFG[sp.k]);});
+  $('howto').textContent=howtoShort();renderColors();fitDock();
+}
+(function(){
+  var sh=$('sheet'),html='<h3>Ajustes y parámetros</h3><div class="chips">';
+  MODES.forEach(function(m){html+='<button class="chip" type="button" id="md_'+m[0]+'" aria-pressed="false">'+m[1]+'</button>';});
+  html+='</div><div class="chips">';
+  TOG.forEach(function(t){html+='<button class="chip" type="button" id="tg_'+t[0]+'" aria-pressed="false">'+t[1]+'</button>';});
+  html+='</div>';
+  SPEC.forEach(function(sp){html+='<div class="srow"><label for="cf_'+sp.k+'">'+sp.label+'<small>'+sp.hint+'</small></label><input id="cf_'+sp.k+'" type="range" min="'+sp.min+'" max="'+sp.max+'" step="'+sp.step+'"><output id="cfo_'+sp.k+'"></output></div>';});
+  html+='<div class="btns" style="margin:4px 0"><button class="btn alt sm" id="btnDef" type="button">Valores recomendados</button><button class="btn alt sm" id="btnClose" type="button">Cerrar</button></div>';
+  sh.innerHTML=html;
+})();
+MODES.forEach(function(m){$('md_'+m[0]).addEventListener('click',function(){CFG.mode=m[0];saveCfg();S.down=false;endStroke();ui();if(S.running)setMsg(howtoShort());});});
+TOG.forEach(function(t){$('tg_'+t[0]).addEventListener('click',async function(){
+  CFG[t[0]]=!CFG[t[0]];saveCfg();
+  if(t[0]==='gpu'&&S.hand&&!S.fake){try{S.hand.close();S.hand=null;S.hand=await mkHand();}catch(e){setErr('No pude recargar el modelo.');}}
+  ui();});});
+SPEC.forEach(function(sp){var inp=$('cf_'+sp.k);
+  inp.addEventListener('input',function(){CFG[sp.k]=parseFloat(inp.value);$('cfo_'+sp.k).textContent=sp.fmt(CFG[sp.k]);saveCfg();if(sp.live&&S.hand)S.hand.setOptions(handOpts());});
+  if(sp.restartCam)inp.addEventListener('change',function(){if(S.running)openCam().catch(function(e){stop(camError(e));});});
+});
+$('btnDef').addEventListener('click',function(){for(var k in DEF)if(k!=='cam'&&k!=='bg'&&k!=='color')CFG[k]=DEF[k];saveCfg();if(S.hand)S.hand.setOptions(handOpts());ui();});
+function toggleSheet(force){var sh=$('sheet'),open=force==null?sh.hidden:force;sh.hidden=!open;$('btnCfg').setAttribute('aria-expanded',open?'true':'false');$('btnCfg').className=open?'btn':'btn alt';fitDock();}
+$('btnCfg').addEventListener('click',function(){toggleSheet();});
+$('btnClose').addEventListener('click',function(){toggleSheet(false);});
+$('btnGo').addEventListener('click',function(){S.running?stop():start();});
+$('btnFlip').addEventListener('click',flipCam);
+$('btnUndo').addEventListener('click',undo);$('btnUndo2').addEventListener('click',undo);
+$('btnClear').addEventListener('click',function(){if(!S.strokes.length||confirm('¿Borrar todo el dibujo?'))clearAll();});
+$('btnSave').addEventListener('click',savePNG);
+$('colors').addEventListener('click',function(e){var t=e.target.closest('button');if(!t||t.dataset.col==null)return;CFG.color=+t.dataset.col;saveCfg();renderColors();});
+document.querySelectorAll('[data-bg]').forEach(function(b){b.addEventListener('click',function(){CFG.bg=b.dataset.bg;saveCfg();renderColors();});});
+document.querySelectorAll('.nav a').forEach(function(a){a.addEventListener('click',function(){var t=document.querySelector(a.getAttribute('href'));if(t&&t.tagName==='DETAILS')t.open=true;});});
+window.addEventListener('resize',layout);
+
+window.__aire={S:S,CFG:CFG,start:start,stop:stop,undo:undo,clearAll:clearAll,renderCalc:renderCalc,euro:euro};
+layout();ui();updPen();
+})();
+
+</script>
+</body>
+</html>
